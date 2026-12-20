@@ -1,6 +1,4 @@
-<img src="docs/logo.png" alt="Mariner Hub 로고: 선장 모자를 쓴 하늘색 캐릭터" width="96" height="96">
-
-# Mariner Hub
+# <img src="docs/logo.png" alt="" width="64" height="64" align="absmiddle"> Mariner Hub
 
 코디세이 동료평가 대화를 녹음하면 **평가란에 붙여 넣을 리뷰 초안**을 만들어 주는 웹 도구입니다. 초안에는 실제 대화에서 나온 발언이 근거로 인용되고, 질문과 답변에 대한 개인 피드백도 함께 볼 수 있습니다. 전사와 분석은 모두 브라우저 안에서 실행되며 계정이나 서버가 필요 없습니다.
 
