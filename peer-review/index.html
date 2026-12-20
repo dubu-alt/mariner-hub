@@ -280,10 +280,24 @@
   #reportBox summary { cursor:pointer; font-weight:600; }
   #reportText, #promptText { margin-top:10px; min-height:200px; }
   #reviewDraftStatus:not(:empty) { margin-top:10px; padding:8px 10px; border-inline-start:3px solid var(--accent); background:var(--surface-tint); }
-  /* The mission names are long: the column, not the longest name, sets the width. */
-  .mission-pick { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; margin-top:15px; }
-  .mission-pick label { font-weight:700; }
-  .mission-pick select { justify-self:start; max-width:100%; text-overflow:ellipsis; }
+  /* Mission picker: track, then stage, then the one to three missions of that stage. */
+  .mission-pick { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:15px; }
+  .mission-pick .segmented { margin-top:0; }
+  .mission-pick .segmented legend { font-weight:700; }
+  .stage-pick, .mission-cards { margin:0; padding:0; border:0; min-width:0; }
+  .stage-pick > div { display:grid; grid-template-columns:repeat(7, minmax(0,52px)); gap:6px; }
+  .mission-cards legend { margin-bottom:6px; padding:0; color:var(--muted); font-size:.9rem; font-weight:650; }
+  .mission-cards > div { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(240px,100%), 1fr)); gap:8px; }
+  :is(.stage-pick, .mission-cards) label { position:relative; min-height:44px; border:1px solid var(--control-line); border-radius:9px; background:var(--surface); cursor:pointer; }
+  .stage-pick label { display:flex; align-items:center; justify-content:center; font-weight:700; font-variant-numeric:tabular-nums; }
+  .mission-cards label { display:grid; gap:2px; align-content:center; padding:9px 14px; }
+  .mission-cards b { color:var(--primary); font-size:.88rem; font-variant-numeric:tabular-nums; }
+  :is(.stage-pick, .mission-cards) input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+  @media(hover:hover) { :is(.stage-pick, .mission-cards) label:hover { background:var(--surface-tint); } }
+  :is(.stage-pick, .mission-cards) label:has(:checked) { border-color:var(--primary); background:var(--secondary); box-shadow:inset 0 0 0 1px var(--primary); }
+  .mission-cards label:has(:checked) b::after { content:" ✓"; }
+  :is(.stage-pick, .mission-cards) label:has(:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
+  .mission-picked { font-weight:650; }
   .notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:12px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-tint); }
   /* Announcement pill above the title; it opens the update log. */
   .update-pill { display:inline-flex; align-items:center; gap:8px; max-width:100%; margin:0 0 14px; padding:5px 14px 5px 6px; border-color:var(--line); border-radius:999px; font-size:.9rem; font-weight:600; }
@@ -367,6 +381,9 @@
     .drop[data-attached] { grid-template-columns:auto minmax(0,1fr); }
     .drop[data-attached] .file-button { grid-column:2; }
     .update-more span { display:none; }
+    /* Four tracks do not fit one row on a phone. */
+    .mission-pick .segmented > div { display:grid; grid-template-columns:1fr 1fr; flex:1 1 100%; }
+    .mission-pick .segmented label { justify-content:center; padding-inline:6px; }
     main { padding-bottom:84px; }
     /* Keeps the memo button clear of the recording bar and the sticky draft buttons. */
     body:has(#recordFloat:not([inert])) .memo { bottom:86px; }
@@ -389,7 +406,7 @@
   <div class="intro">
     <button id="updatesOpen" class="update-pill" type="button" aria-haspopup="dialog">
       <span class="update-tag">새 소식</span>
-      <span>도구학습 미션·메모 추가</span>
+      <span>미션을 단계별로 골라요</span>
       <span class="update-more"><span>내역 보기 </span><i aria-hidden="true">→</i></span>
     </button>
     <h1>동료평가 리뷰 초안 쓰기</h1>
@@ -431,11 +448,29 @@
     <h2 id="uploadHeading" tabindex="-1">녹음 준비하기</h2>
     <p class="muted">미션을 고른 뒤, 휴대폰으로 녹음한 2인 대화를 선택하거나 이 기기의 마이크로 바로 녹음하세요.</p>
     <div class="mission-pick">
-      <label for="missionSelect">평가할 미션</label>
-      <select id="missionSelect" aria-describedby="missionPickNote">
+      <!-- Holds the chosen mission for the rest of the page; the picker below drives it. -->
+      <select id="missionSelect" hidden>
         <option value="">미션 선택 안 함</option>
         <option value="custom">다른 미션 직접 입력</option>
       </select>
+      <fieldset id="missionTrack" class="segmented" aria-describedby="missionPickNote">
+        <legend>평가할 미션</legend>
+        <div>
+          <label><input type="radio" name="missionTrack" value="" checked><span>선택 안 함</span></label>
+          <label><input type="radio" name="missionTrack" value="B"><span>도구학습</span></label>
+          <label><input type="radio" name="missionTrack" value="A"><span>심화학습</span></label>
+          <label><input type="radio" name="missionTrack" value="custom"><span>직접 입력</span></label>
+        </div>
+      </fieldset>
+      <fieldset id="missionStages" class="stage-pick" hidden>
+        <legend class="sr-only">단계</legend>
+        <div></div>
+      </fieldset>
+      <fieldset id="missionCards" class="mission-cards" hidden>
+        <legend id="missionCourse"></legend>
+        <div></div>
+      </fieldset>
+      <p id="missionPicked" class="mission-picked" role="status"></p>
       <small id="missionPickNote">고른 미션의 체크리스트로 대화에서 다룬 항목을 찾아 리뷰 초안에 넣어요. 나중에 바꿔도 돼요.</small>
     </div>
     <div id="drop" class="drop">
@@ -590,13 +625,20 @@
   </section>
   <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 지울 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
-<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-20-3">
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-20-4">
   <div class="updates-head">
     <h2 id="updatesHeading">업데이트 내역</h2>
     <button id="updatesClose" type="button">닫기</button>
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>미션을 단계별로 고르기</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="better">개선</span>긴 목록 대신 과정, 단계, 미션 순서로 골라요.</li>
+        <li><span class="kind" data-kind="better">개선</span>지난번에 고른 미션을 기억해요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>도구학습 미션, 업데이트 내역, 메모</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
       <ul>
         <li><span class="kind" data-kind="new">새 기능</span>도구학습 미션 15개(B1-1~B7-2)를 고를 수 있어요.</li>
@@ -1081,6 +1123,96 @@ for (const [key, mission] of Object.entries(missions)) {
   }
   missionGroups.get(stage).append(new Option(`${mission.code} · ${mission.name}`, key));
 }
+// The mission chosen last time is chosen again on the next visit.
+const lastMissionKey = "peer-review-mission";
+try {
+  const last = localStorage.getItem(lastMissionKey);
+  if (missions[last] || last === "custom") $("missionSelect").value = last;
+} catch {
+  // Without storage every visit starts with no mission.
+}
+
+// Mission picker: learning track, then stage, then the missions of that stage, as Cody Log files them.
+// It shows what is being picked; the mission itself lives in #missionSelect.
+const missionPick = { track: "", stage: "" };
+const missionsOf = prefix => Object.entries(missions).filter(([, mission]) => mission.code.startsWith(prefix));
+function pickerRadio(name, value) {
+  const input = document.createElement("input");
+  Object.assign(input, { type: "radio", name, value });
+  return input;
+}
+function renderMissionPicker() {
+  const { track, stage } = missionPick;
+  const key = $("missionSelect").value;
+  const staged = track === "A" || track === "B";
+  const stages = $("missionStages");
+  const cards = $("missionCards");
+  for (const input of document.getElementsByName("missionTrack")) input.checked = input.value === track;
+  stages.hidden = !staged;
+  // Lists are rebuilt only when they change, so the radio being used keeps its focus.
+  if (staged && stages.dataset.track !== track) {
+    stages.dataset.track = track;
+    const names = [...new Set(missionsOf(track).map(([, mission]) => mission.code.slice(0, 2)))];
+    stages.querySelector("div").replaceChildren(...names.map(name => {
+      const label = document.createElement("label");
+      const course = document.createElement("span");
+      course.className = "sr-only";
+      course.textContent = ` ${missionsOf(name)[0][1].course}`;
+      label.append(pickerRadio("missionStage", name), name, course);
+      return label;
+    }));
+  }
+  for (const input of document.getElementsByName("missionStage")) input.checked = input.value === stage;
+  cards.hidden = !staged || !stage;
+  if (staged && stage && cards.dataset.stage !== stage) {
+    cards.dataset.stage = stage;
+    const list = missionsOf(stage);
+    $("missionCourse").textContent = `${stage} · ${list[0][1].course}`;
+    cards.querySelector("div").replaceChildren(...list.map(([missionKey, mission]) => {
+      const label = document.createElement("label");
+      const code = document.createElement("b");
+      const name = document.createElement("span");
+      code.textContent = mission.code;
+      name.textContent = mission.name;
+      label.append(pickerRadio("missionChoice", missionKey), code, name);
+      return label;
+    }));
+  }
+  for (const input of document.getElementsByName("missionChoice")) input.checked = input.value === key;
+  const mission = missions[key];
+  $("missionPicked").textContent = mission ? `고른 미션: ${mission.code} · ${mission.name}`
+    : track === "custom" ? "체크리스트는 리뷰 초안 단계의 미션 체크에 붙여 넣어요."
+    : !staged ? "미션 없이 진행해요."
+    : stage ? "미션을 하나 골라 주세요." : "단계를 골라 주세요.";
+}
+function chooseMission(key) {
+  const select = $("missionSelect");
+  if (select.value !== key) {
+    select.value = key;
+    select.dispatchEvent(new Event("change"));
+  }
+  renderMissionPicker();
+}
+// After something other than the picker set the mission: a saved record, an example, the last visit.
+function syncMissionPicker() {
+  const key = $("missionSelect").value;
+  const mission = missions[key];
+  missionPick.track = mission ? mission.code[0] : key === "custom" ? "custom" : "";
+  missionPick.stage = mission ? mission.code.slice(0, 2) : "";
+  renderMissionPicker();
+}
+$("missionTrack").addEventListener("change", event => {
+  Object.assign(missionPick, { track: event.target.value, stage: "" });
+  chooseMission(missionPick.track === "custom" ? "custom" : "");
+});
+$("missionStages").addEventListener("change", event => {
+  missionPick.stage = event.target.value;
+  const list = missionsOf(missionPick.stage);
+  // A stage with a single mission needs no third choice.
+  chooseMission(list.length === 1 ? list[0][0] : "");
+});
+$("missionCards").addEventListener("change", event => chooseMission(event.target.value));
+syncMissionPicker();
 // Records saved before the checklist followed Cody Log name some A3-1 items differently.
 const renamedItems = {
   "데이터 수집과 촬영 조건 기록": "데이터 수집", "밝기 분포와 이미지 EDA": "이미지 탐색적 분석(EDA)",
@@ -1443,6 +1575,7 @@ async function openSession(id) {
     renderFileSelection();
     Object.assign(state, { sessionId: record.id, sessionTitle: record.title, sessionCreated: record.createdAt });
     $("missionSelect").value = record.mission.selected;
+    syncMissionPicker();
     $("customItems").value = record.mission.customItems;
     $("customConcepts").value = record.mission.customConcepts;
     applyCustomMission();
@@ -1844,6 +1977,11 @@ function missionEvidence(turn) {
 }
 
 $("missionSelect").addEventListener("change", () => {
+  try {
+    localStorage.setItem(lastMissionKey, $("missionSelect").value);
+  } catch {
+    // The choice still holds for this visit.
+  }
   renderMission();
   refreshReviewDraft();
 });
@@ -1869,7 +2007,7 @@ $("confirmSpeakers").addEventListener("click", () => {
 });
 $("changeMission").addEventListener("click", () => {
   step(1);
-  $("missionSelect").focus();
+  document.querySelector('input[name="missionTrack"]:checked').focus();
 });
 $("applyItems").addEventListener("click", () => {
   applyCustomMission();
@@ -2698,7 +2836,10 @@ function loadExample(dialogue, role = "") {
   $("consent").checked = false;
   renderFileSelection();
   $("myRole").value = role;
-  if (role) $("missionSelect").value = "a31";
+  if (role) {
+    $("missionSelect").value = "a31";
+    syncMissionPicker();
+  }
   showStatus("가상의 예시 대화입니다. 화자를 수정하거나 바로 리뷰 초안을 만들어 보세요.");
   const turns = dialogue.map(([role, text], index) => ({ role, text, start: index * 12, end: index * 12 + 11 }));
   revealTurns(turns, true);
