@@ -1,6 +1,7 @@
 :root {
   color-scheme: dark;
-  font: 15px/1.5 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  /* A share of the browser's own text size, so the reader's setting carries through. */
+  font: 93.75%/1.5 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --surface: #0b304b; --ink: #f2fbff; --muted: #bcd8e9; --line: #7199b1; --accent: #87e2ef;
   --record: #ff6a5c; --wait: #ffc857;
 }
@@ -9,10 +10,10 @@
 body { margin: 0; background: var(--surface); color: var(--ink); }
 p { margin: 0; color: var(--muted); }
 button { font: inherit; font-weight: 700; cursor: pointer; min-height: 44px; padding: 7px 15px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); touch-action: manipulation; }
-button:hover:not(:disabled) { background: #ffffff1a; }
+button:active:not(:disabled) { background: #ffffff1a; transform: translateY(1px); }
 button:disabled { opacity: .6; cursor: default; }
 button.solid { border-color: transparent; background: var(--ink); color: var(--surface); }
-button.solid:hover:not(:disabled) { background: #fff; }
+button.solid:active:not(:disabled) { background: #fff; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 a { color: var(--accent); text-underline-offset: 3px; }
 .recorder .actions a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
@@ -24,7 +25,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 [data-state="recording"] .dot::after { animation: ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
 [data-state="waiting"] .dot, [data-state="sending"] .dot { background: var(--wait); animation: breathe 1.2s ease-in-out infinite alternate; }
 [data-state="silent"] .dot, [data-state="undelivered"] .dot, [data-state="error"] .dot { background: transparent; box-shadow: inset 0 0 0 2px var(--wait); }
-[data-state="sent"] .dot { background: var(--accent); animation: pop .45s cubic-bezier(.34, 1.56, .64, 1); }
+[data-state="sent"] .dot { background: var(--accent); animation: pop .3s cubic-bezier(0, 0, .2, 1); }
 @keyframes ping { 70%, 100% { transform: scale(2.8); opacity: 0; } }
 @keyframes breathe { to { opacity: .35; } }
 @keyframes pop { from { transform: scale(.3); } }
@@ -50,7 +51,12 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .popup .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .popup hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid #ffffff26; }
 .text-button { min-height: 32px; padding: 4px 0; border: 0; border-radius: 4px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; justify-self: start; }
-.text-button:hover:not(:disabled) { background: transparent; color: #fff; }
+.text-button:active:not(:disabled) { background: transparent; color: #fff; }
+@media (hover: hover) {
+  button:hover:not(:disabled) { background: #ffffff1a; }
+  button.solid:hover:not(:disabled) { background: #fff; }
+  .text-button:hover:not(:disabled) { background: transparent; color: #fff; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .dot, .dot::after { animation: none !important; }

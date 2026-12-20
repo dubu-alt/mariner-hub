@@ -1,7 +1,8 @@
 /* Colors, type and control sizes follow the Mariner Hub web app (peer-review/index.html). */
 :root {
   color-scheme: light;
-  font: 15px/1.55 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  /* A share of the browser's own text size, so the reader's setting carries through. */
+  font: 93.75%/1.55 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --ink: #0b2740; --paper: #e9f7fd; --primary: #175e96; --primary-hover: #114775; --secondary: #d5edf9;
   --accent: #087f97; --muted: #496476; --line: #c6deeb; --control-line: #6b90a8;
   --surface: #ffffff; --surface-tint: #f5fbff;
@@ -14,8 +15,8 @@
 body { margin: 0; min-height: 100vh; background: linear-gradient(150deg, var(--paper) 8%, var(--secondary) 100%) fixed; }
 main { width: min(680px, 100%); margin: auto; padding: 34px 20px; }
 h1, h2, p { margin: 0; }
-h1 { font-size: clamp(24px, 4vw, 36px); letter-spacing: -.055em; }
-h2 { font-size: 18px; letter-spacing: -.035em; }
+h1 { font-size: clamp(1.6rem, 1.1rem + 2vw, 2.4rem); letter-spacing: -.045em; }
+h2 { font-size: 1.2rem; letter-spacing: -.035em; }
 p { color: var(--muted); }
 p:empty { display: none; }
 .page-header { margin-bottom: 19px; }
@@ -41,12 +42,16 @@ button, select {
   touch-action: manipulation;
 }
 button { background: var(--primary); color: var(--surface); font-weight: 700; cursor: pointer; }
-button:hover:not(:disabled) { background: var(--primary-hover); }
+button:active:not(:disabled) { background: var(--primary-hover); transform: translateY(1px); }
 button:disabled { opacity: .6; cursor: default; }
 .secondary, select { border-color: var(--control-line); background: var(--surface); color: var(--ink); }
-.secondary:hover:not(:disabled) { background: var(--secondary); }
+.secondary:active:not(:disabled) { background: var(--secondary); }
 .text-button { border-color: transparent; background: transparent; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
-.text-button:hover:not(:disabled) { background: var(--secondary); }
+.text-button:active:not(:disabled) { background: var(--secondary); }
+@media (hover: hover) {
+  button:hover:not(:disabled) { background: var(--primary-hover); }
+  .secondary:hover:not(:disabled), .text-button:hover:not(:disabled) { background: var(--secondary); }
+}
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 #language-status, #capture-status, #save-status { margin-top: 6px; }
 ul { list-style: none; margin: 10px 0 0; padding: 0; }
@@ -69,7 +74,7 @@ textarea {
   resize: vertical;
 }
 .record { padding: 10px 0; }
-.record h3 { margin: 3px 0; font-size: 15px; white-space: pre-wrap; }
+.record h3 { margin: 3px 0; font-size: 1rem; white-space: pre-wrap; }
 @media (max-width: 650px) {
   main { padding: 20px 12px; }
 }
@@ -79,7 +84,7 @@ textarea {
 #next-sentence {
   margin: 9px 0;
   color: var(--ink);
-  font-size: clamp(20px, 4vw, 28px);
+  font-size: clamp(1.35rem, 1rem + 1.5vw, 1.85rem);
   font-weight: 650;
   white-space: pre-wrap;
 }

@@ -25,10 +25,16 @@ byId("consent").addEventListener("change", () => {
   byId("start").disabled = !byId("consent").checked;
 });
 byId("start").addEventListener("click", async () => {
-  await chrome.windows.create({
-    url: chrome.runtime.getURL("recorder.html?consent=1"), type: "popup", width: 420, height: 250, focused: true
-  });
-  window.close();
+  // A second click while the window is opening would start a second recording.
+  byId("start").disabled = true;
+  try {
+    await chrome.windows.create({
+      url: chrome.runtime.getURL("recorder.html?consent=1"), type: "popup", width: 420, height: 250, focused: true
+    });
+    window.close();
+  } catch {
+    byId("start").disabled = !byId("consent").checked;
+  }
 });
 byId("stop").addEventListener("click", async () => {
   await chrome.runtime.sendMessage({ type: "recorder-stop" }).catch(() => null);
