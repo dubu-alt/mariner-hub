@@ -252,6 +252,15 @@
   .criterion p { margin-top:7px; overflow-wrap:anywhere; }
   blockquote { margin:9px 0; padding:8px 10px; border-left:3px solid var(--accent); background:var(--surface-tint); overflow-wrap:anywhere; }
   .citation { padding:3px 9px; min-height:32px; font-size:.78rem; margin-bottom:4px; font-variant-numeric:tabular-nums; }
+  .segmented { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:15px; border:0; padding:0; min-width:0; }
+  .segmented legend { float:inline-start; padding:0; }
+  .segmented > div { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--control-line); border-radius:12px; background:var(--surface-tint); }
+  .segmented label { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:42px; padding:6px 14px; border-radius:9px; color:var(--muted); font-weight:650; cursor:pointer; }
+  .segmented input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+  .segmented label:hover { color:var(--ink); }
+  .segmented label:has(:checked) { background:var(--surface); color:var(--primary); font-weight:720; box-shadow:0 0 0 1px var(--control-line); }
+  .segmented label:has(:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
+  .segmented small { padding:1px 7px; border-radius:99px; background:var(--secondary); color:var(--ink); font-size:.78rem; font-weight:650; }
   #reviewText { margin-top:12px; min-height:200px; }
   #reportBox { margin-top:18px; }
   #reportBox summary { cursor:pointer; font-weight:600; }
@@ -385,9 +394,14 @@
   <section id="reviewPanel" class="panel" data-step="3" hidden aria-labelledby="reviewHeading">
     <h2 id="reviewHeading" tabindex="-1">코디세이 리뷰 초안</h2>
     <p class="muted">인용한 발언이 실제 대화와 맞는지 확인하고, 초안을 수정한 뒤 코디세이 평가란에 붙여넣으세요.</p>
-    <div class="controls">
-      <label>리뷰를 쓰는 사람 <select id="reviewAuthor"><option value="reviewer">평가자</option><option value="presenter">평가받는 사람</option></select></label>
-    </div>
+    <fieldset id="reviewAuthors" class="segmented">
+      <legend>리뷰를 쓰는 사람</legend>
+      <div>
+        <label><input type="radio" name="reviewAuthor" value="reviewer" checked><span>평가자</span><small data-me hidden>나</small><small data-edited hidden>수정함</small></label>
+        <label><input type="radio" name="reviewAuthor" value="presenter"><span>평가받는 사람</span><small data-me hidden>나</small><small data-edited hidden>수정함</small></label>
+      </div>
+    </fieldset>
+    <p class="muted">두 사람의 초안을 함께 만들었어요. 상대방 초안은 위에서 골라 복사해 전해 주세요. 한쪽을 고쳐도 다른 쪽은 그대로예요.</p>
     <p id="reviewNote" class="muted"></p>
     <p id="reviewDraftStatus" class="muted" role="status"></p>
     <textarea id="reviewText" aria-label="코디세이 리뷰 초안" aria-describedby="reviewNote reviewDraftStatus"></textarea>
@@ -765,7 +779,15 @@ const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRe
 const recorderTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
 // Stops short of the 60 minute limit that decodeAudio enforces.
 const recordLimit = 3590;
-const reviewDraft = { original: null, suggestion: null, stale: false };
+// One draft per author. Both are written from the same analysis and edited separately.
+const authors = ["reviewer", "presenter"];
+const authorSubject = { reviewer: "평가자가", presenter: "평가받는 사람이" };
+const blankDraft = () => ({ original: null, suggestion: null, text: "", note: "", stale: false });
+const reviewDraft = { reviewer: blankDraft(), presenter: blankDraft() };
+const authorInputs = [...document.querySelectorAll("input[name=reviewAuthor]")];
+const reviewAuthor = () => authorInputs.find(input => input.checked).value;
+const hasDraft = () => authors.some(author => reviewDraft[author].original !== null);
+const staleDraft = () => authors.some(author => reviewDraft[author].stale);
 const controls = ["file", "consent", "transcribe", "demo", "missionDemo", "analyze", "quickReview"];
 
 const jobTypes = {
@@ -835,11 +857,11 @@ window.addEventListener("popstate", () => {
 
 function renderStepper() {
   const transcribed = state.turns.length > 0;
-  const reachable = [true, transcribed, transcribed || reviewDraft.original !== null, transcribed];
+  const reachable = [true, transcribed, transcribed || hasDraft(), transcribed];
   stepButtons.forEach((button, index) => { button.disabled = !reachable[index]; });
   $("reviewEmpty").hidden = !$("reviewPanel").hidden;
   $("feedbackEmpty").hidden = !$("resultPanel").hidden;
-  $("feedbackEmptyNote").textContent = reviewDraft.stale
+  $("feedbackEmptyNote").textContent = staleDraft()
     ? "전사문이 바뀌어 이전 피드백을 닫았어요. 화자를 확인한 뒤 리뷰 초안을 다시 만들어 주세요."
     : "아직 피드백이 없어요. 리뷰 초안을 만들면 질문과 답변에 대한 피드백도 함께 나와요.";
 }
@@ -901,7 +923,10 @@ function snapshot() {
       customItems: $("customItems").value, customConcepts: $("customConcepts").value
     },
     feedback: state.feedbackArgs,
-    review: reviewDraft.original === null ? null : { text: $("reviewText").value, stale: reviewDraft.stale },
+    review: hasDraft() ? {
+      author: reviewAuthor(),
+      drafts: Object.fromEntries(authors.map(author => [author, { text: reviewDraft[author].text, stale: reviewDraft[author].stale }]))
+    } : null,
     scores: { reviewer: roleScore("reviewer"), presenter: roleScore("presenter") }
   };
 }
@@ -1019,10 +1044,14 @@ async function openSession(id) {
     revealTurns(record.turns.map(turn => ({ ...turn })));
     if (record.feedback) renderFeedback(...record.feedback);
     if (record.review) {
-      if (record.feedback) $("reviewText").value = record.review.text;
-      else setReviewDraft(record.review.text);
-      reviewDraft.stale = record.review.stale;
+      // Records saved before both drafts were kept hold one text, written as the chosen role.
+      const saved = record.review.drafts ?? { [record.myRole || "reviewer"]: record.review };
+      if (!record.feedback) setReviewDrafts(Object.fromEntries(authors.map(author => [author, { text: saved[author]?.text ?? "", note: "" }])));
+      for (const author of authors) {
+        if (saved[author]) Object.assign(reviewDraft[author], { text: saved[author].text, stale: saved[author].stale });
+      }
     }
+    showReviewAuthor(record.review?.author ?? (record.myRole || "reviewer"));
     showStatus("지난 평가를 열었어요. 녹음 원음은 저장하지 않아서 구간을 다시 들을 수는 없어요.");
   } finally {
     state.restoring = false;
@@ -1054,8 +1083,9 @@ for (const type of ["pagehide", "visibilitychange"]) {
   });
 }
 
-function draftEdited() {
-  return reviewDraft.original !== null && $("reviewText").value !== reviewDraft.original;
+function draftEdited(author) {
+  const edited = name => reviewDraft[name].original !== null && reviewDraft[name].text !== reviewDraft[name].original;
+  return author ? edited(author) : authors.some(edited);
 }
 
 function warnBeforeLeaving(event) {
@@ -1065,17 +1095,25 @@ function warnBeforeLeaving(event) {
 
 function updateDraftControls() {
   const review = $("reviewText");
+  const author = reviewAuthor();
+  const draft = reviewDraft[author];
   window.removeEventListener("beforeunload", warnBeforeLeaving);
   // An edited draft that is being saved to this browser needs no warning.
   if (draftEdited() && !canSave()) window.addEventListener("beforeunload", warnBeforeLeaving);
   scheduleSave();
   $("copy").disabled = !review.value.trim();
-  $("replaceDraft").hidden = !draftEdited() || reviewDraft.suggestion === null;
+  $("replaceDraft").hidden = !draftEdited(author) || draft.suggestion === null;
   $("reviewDraftStatus").textContent = !$("replaceDraft").hidden
     ? "편집한 초안을 보관했어요. 새 초안으로 바꾸려면 아래 버튼을 누르세요."
-    : reviewDraft.stale
+    : draft.stale
       ? "이 초안은 이전 분석을 바탕으로 작성됐어요. 바뀐 전사문과 대조한 뒤 복사하세요."
       : "";
+  $("reviewNote").textContent = draft.note;
+  review.setAttribute("aria-label", `${authorSubject[author]} 쓰는 코디세이 리뷰 초안`);
+  for (const input of authorInputs) {
+    input.parentElement.querySelector("[data-me]").hidden = $("myRole").value !== input.value;
+    input.parentElement.querySelector("[data-edited]").hidden = !draftEdited(input.value);
+  }
   renderReviewChecks();
   if ($("promptBox").open) $("promptText").value = composePrompt();
 }
@@ -1109,7 +1147,7 @@ function renderReviewChecks() {
 
 // A message for a chat AI the user chooses to paste it into. Nothing is sent from this page.
 function composePrompt() {
-  const author = $("reviewAuthor").value;
+  const author = reviewAuthor();
   const target = author === "presenter" ? "reviewer" : "presenter";
   const { checked, name } = missionCoverage();
   const lines = includedTurns().filter(turn => turn.role && turn.text).map(turn => `${roles[turn.role]}: ${turn.text}`);
@@ -1128,24 +1166,33 @@ function composePrompt() {
   ].join("\n");
 }
 
-function setReviewDraft(text) {
-  reviewDraft.original = text;
-  reviewDraft.suggestion = null;
-  reviewDraft.stale = false;
-  $("reviewText").value = text ?? "";
-  $("reviewPanel").hidden = text === null;
+// Shows the draft of the checked author in the editor.
+function showReviewDrafts() {
+  $("reviewText").value = reviewDraft[reviewAuthor()].text;
+  $("reviewPanel").hidden = !hasDraft();
   updateDraftControls();
   renderStepper();
 }
 
-function offerReviewDraft(text) {
-  // An edited draft is kept; the new text waits behind the replace button.
-  if (draftEdited() && $("reviewText").value !== text) {
-    reviewDraft.suggestion = text;
-    updateDraftControls();
-  } else {
-    setReviewDraft(text);
+function showReviewAuthor(author) {
+  for (const input of authorInputs) input.checked = input.value === author;
+  showReviewDrafts();
+}
+
+function setReviewDrafts(composed) {
+  for (const author of authors) {
+    reviewDraft[author] = composed ? { ...blankDraft(), ...composed[author], original: composed[author].text } : blankDraft();
   }
+  showReviewDrafts();
+}
+
+function offerReviewDrafts(composed) {
+  for (const author of authors) {
+    // An edited draft is kept; the new text waits behind the replace button.
+    if (draftEdited(author) && reviewDraft[author].text !== composed[author].text) reviewDraft[author].suggestion = composed[author];
+    else reviewDraft[author] = { ...blankDraft(), ...composed[author], original: composed[author].text };
+  }
+  showReviewDrafts();
 }
 
 function clipQuote(text, limit = 80) {
@@ -1172,10 +1219,10 @@ function missionCoverage() {
   return { checked, discussed, name: mission === "a31" ? "A3-1" : "직접 입력한" };
 }
 
-function composeReview() {
+function composeReview(author) {
   const { summary, held, prefix, incomplete } = state.feedback;
-  // The review addresses the other person. Without a chosen role it is written as the reviewer.
-  const target = $("myRole").value === "presenter" ? "reviewer" : "presenter";
+  // The review addresses the other person.
+  const target = author === "presenter" ? "reviewer" : "presenter";
   const rated = summary.filter(item => item.criterion.role === target);
   const say = (kind, criterion, entry) => {
     const list = reviewPhrases[criterion.key][kind];
@@ -1214,12 +1261,15 @@ function composeReview() {
   if (missing.length) notes.push(`근거 발언을 찾지 못한 ${missing.join(", ")} 항목은 리뷰에 넣지 않았어요.`);
   if (covered.length) notes.push(`확인한 내용은 ${coverage.name} 미션 체크에서 가져왔어요.`);
   if (incomplete) notes.push("분석 응답을 확인하지 못한 구간이 있어 원문 확인이 필요해요.");
-  $("reviewNote").textContent = notes.join(" ");
-  return prefix + (sections.join("\n\n") || "근거 발언을 확인한 뒤 리뷰를 작성해 주세요.");
+  return { text: prefix + (sections.join("\n\n") || "근거 발언을 확인한 뒤 리뷰를 작성해 주세요."), note: notes.join(" ") };
+}
+
+function composeReviews() {
+  return Object.fromEntries(authors.map(author => [author, composeReview(author)]));
 }
 
 function refreshReviewDraft() {
-  if (state.feedback) offerReviewDraft(composeReview());
+  if (state.feedback) offerReviewDrafts(composeReviews());
 }
 
 function clearFeedback({ resetDraft = false } = {}) {
@@ -1227,17 +1277,16 @@ function clearFeedback({ resetDraft = false } = {}) {
   $("feedback").replaceChildren();
   state.feedback = null;
   state.feedbackArgs = null;
-  $("reviewNote").textContent = "";
   $("reportBox").hidden = true;
   $("reportText").value = "";
   clearCopyNotice();
   if (resetDraft) {
-    setReviewDraft(null);
+    setReviewDrafts(null);
   } else {
-    reviewDraft.stale = reviewDraft.original !== null;
-    reviewDraft.suggestion = null;
-    updateDraftControls();
-    renderStepper();
+    for (const author of authors) {
+      Object.assign(reviewDraft[author], { stale: reviewDraft[author].original !== null, suggestion: null });
+    }
+    showReviewDrafts();
   }
 }
 
@@ -1246,11 +1295,17 @@ function confirmNewConversation(action) {
   return !draftEdited() || canSave() || window.confirm(`편집한 리뷰 초안이 있어요. ${action}하면 현재 전사문과 초안이 사라집니다. 계속할까요?`);
 }
 
-$("reviewText").addEventListener("input", updateDraftControls);
+$("reviewText").addEventListener("input", () => {
+  reviewDraft[reviewAuthor()].text = $("reviewText").value;
+  updateDraftControls();
+});
 $("replaceDraft").addEventListener("click", () => {
-  if (reviewDraft.suggestion === null) return;
-  if (!window.confirm("편집한 내용을 새 분석 초안으로 바꿀까요?")) return;
-  setReviewDraft(reviewDraft.suggestion);
+  const author = reviewAuthor();
+  const { suggestion } = reviewDraft[author];
+  if (suggestion === null) return;
+  if (!window.confirm(`${authorSubject[author]} 쓰는 리뷰의 편집한 내용을 새 분석 초안으로 바꿀까요?`)) return;
+  reviewDraft[author] = { ...blankDraft(), ...suggestion, original: suggestion.text };
+  showReviewDrafts();
   $("reviewText").focus();
 });
 
@@ -1258,8 +1313,6 @@ function renderMission() {
   const mission = $("missionSelect").value;
   const builtIn = mission === "a31";
   const selectedRole = $("myRole").value;
-  // The review is written as the reviewer until a role is chosen.
-  $("reviewAuthor").value = selectedRole || "reviewer";
   scheduleSave();
   const usable = state.turns.filter(turn => turn.role && turn.role !== "skip" && turn.text.trim());
   const own = usable.filter(turn => turn.role === selectedRole);
@@ -1377,17 +1430,21 @@ function missionEvidence(turn) {
   return button;
 }
 
-for (const id of ["missionSelect", "myRole"]) {
-  $(id).addEventListener("change", () => {
-    renderMission();
-    refreshReviewDraft();
-  });
-}
-$("reviewAuthor").addEventListener("change", () => {
-  $("myRole").value = $("reviewAuthor").value;
+$("missionSelect").addEventListener("change", () => {
   renderMission();
   refreshReviewDraft();
 });
+$("myRole").addEventListener("change", () => {
+  renderMission();
+  // Choosing my role opens the draft I will paste myself. Without a role the reviewer's draft is shown.
+  showReviewAuthor($("myRole").value || "reviewer");
+});
+for (const input of authorInputs) {
+  input.addEventListener("change", () => {
+    clearCopyNotice();
+    showReviewDrafts();
+  });
+}
 $("applyItems").addEventListener("click", () => {
   applyCustomMission();
   renderMission();
@@ -2103,7 +2160,8 @@ function renderFeedback(outputs, includedCount, excludedCount, quick = false, su
   state.feedbackArgs = [outputs, includedCount, excludedCount, quick, supplement];
   $("reportText").value = title + source + review.join("\n\n");
   $("reportBox").hidden = false;
-  offerReviewDraft(composeReview());
+  for (const input of authorInputs) input.checked = input.value === ($("myRole").value || "reviewer");
+  offerReviewDrafts(composeReviews());
   $("resultPanel").hidden = false;
   renderStepper();
   step(3);
@@ -2351,7 +2409,7 @@ async function copyText(source, name) {
   }
 }
 
-$("copy").addEventListener("click", () => copyText($("reviewText"), "리뷰를"));
+$("copy").addEventListener("click", () => copyText($("reviewText"), `${authorSubject[reviewAuthor()]} 쓰는 리뷰를`));
 $("copyReport").addEventListener("click", () => copyText($("reportText"), "리포트를"));
 $("copyPrompt").addEventListener("click", () => copyText($("promptText"), "메시지를"));
 $("promptBox").addEventListener("toggle", () => {
