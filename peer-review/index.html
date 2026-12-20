@@ -48,13 +48,13 @@
   button, select, input, textarea, label, summary, a { touch-action:manipulation; }
   h1,h2,h3,p { margin:0; }
   h1,h2 { text-wrap:balance; }
-  h1 { font-size:clamp(2rem,5vw,3.4rem); line-height:1.18; letter-spacing:-.065em; margin:0 0 13px; }
+  h1 { font-size:clamp(2rem,5vw,3.4rem); line-height:1.18; letter-spacing:-.045em; margin:0 0 13px; }
   h2 { font-size:1.46rem; letter-spacing:-.04em; }
   h3 { font-size:1.06rem; }
   .intro p,.muted { color:var(--muted); }
   .stepper { position:sticky; top:8px; z-index:6; display:flex; gap:4px; flex-wrap:wrap; margin:0 0 18px; padding:5px; background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 14px var(--job-shadow); }
   .stepper button { flex:1 1 auto; display:flex; gap:7px; align-items:center; justify-content:center; border:0; background:none; color:var(--muted); font-size:.89rem; font-weight:600; }
-  .stepper b { display:grid; place-items:center; border:1px solid var(--line); width:24px; height:24px; border-radius:50%; }
+  .stepper b { display:grid; place-items:center; border:1px solid var(--line); width:1.5rem; height:1.5rem; border-radius:50%; }
   .stepper [aria-current] { background:var(--secondary); color:var(--primary); font-weight:720; }
   .stepper [aria-current] b { background:var(--primary); color:var(--surface); border-color:var(--primary); }
   /* One step is shown at a time. A panel's own hidden state still says whether it has content. */
@@ -72,10 +72,13 @@
   button, select, input, textarea { font:inherit; }
   button, .file-button, select { min-height:44px; border:1px solid var(--control-line); border-radius:9px; padding:7px 12px; background:var(--surface); color:var(--ink); }
   button, .file-button { font-weight:700; cursor:pointer; }
-  button:hover:not(:disabled), .file-button:hover { background:var(--secondary); }
+  @media(hover:hover) { button:hover:not(:disabled), .file-button:hover { background:var(--secondary); } }
+  button:active:not(:disabled), .file-button:active { background:var(--secondary); transform:translateY(1px); }
   button.primary { background:var(--primary); color:var(--surface); border-color:var(--primary); padding-inline:16px; }
-  button.primary:hover:not(:disabled) { background:var(--primary-hover); }
+  @media(hover:hover) { button.primary:hover:not(:disabled) { background:var(--primary-hover); } }
+  button.primary:active:not(:disabled) { background:var(--primary-hover); }
   button:disabled { cursor:default; opacity:.6; }
+  .label-short { display:none; }
   :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
   .drop { position:relative; border:1px dashed var(--control-line); border-radius:13px; background:var(--surface-tint); display:grid; justify-items:center; text-align:center; gap:6px; margin-top:17px; padding:24px 14px; }
   .drop.drag { background:var(--secondary); }
@@ -115,7 +118,7 @@
   .drop[data-live] :is(.file-button, #fileLimits) { display:none; }
   /* Floating recorder: stays on screen while the microphone is open, wherever the page is scrolled. */
   .record-float { --record:#ff6a5c; --record-wait:#ffc857; position:fixed; left:50%; bottom:max(18px, env(safe-area-inset-bottom)); z-index:8; display:flex; align-items:center; gap:12px; max-width:calc(100% - 24px); padding:8px 8px 8px 18px; border:1px solid var(--job-line); border-radius:999px; background:var(--job-surface); color:var(--job-ink); box-shadow:0 14px 34px var(--job-shadow), 0 2px 6px var(--job-shadow); white-space:nowrap; opacity:0; visibility:hidden; transform:translate(-50%, 28px) scale(.9); transition:transform .24s cubic-bezier(.4,0,1,1), opacity .2s, visibility 0s .24s; }
-  .record-float[data-state] { opacity:1; visibility:visible; transform:translate(-50%, 0) scale(1); transition:transform .5s cubic-bezier(.34,1.56,.64,1), opacity .2s, visibility 0s; }
+  .record-float[data-state] { opacity:1; visibility:visible; transform:translate(-50%, 0) scale(1); transition:transform .3s cubic-bezier(0,0,.2,1), opacity .2s, visibility 0s; }
   .record-float:is([data-state="waiting"], [data-state="done"]) { padding-inline-end:18px; min-height:54px; }
   .record-float:is([data-state="waiting"], [data-state="done"]) :is(canvas, #recordFloatTime, button) { display:none; }
   .record-dot { position:relative; flex:none; width:10px; height:10px; border-radius:50%; background:var(--record); }
@@ -123,13 +126,14 @@
   [data-state="recording"] .record-dot::after { animation:record-ping 1.6s cubic-bezier(0,0,.2,1) infinite; }
   [data-state="waiting"] .record-dot { background:var(--record-wait); animation:record-breathe 1.2s ease-in-out infinite alternate; }
   [data-state="silent"] .record-dot { background:transparent; box-shadow:inset 0 0 0 2px var(--record-wait); }
-  [data-state="done"] .record-dot { width:18px; height:18px; background:var(--job-accent); animation:record-pop .45s cubic-bezier(.34,1.56,.64,1); }
+  [data-state="done"] .record-dot { width:18px; height:18px; background:var(--job-accent); animation:record-pop .3s cubic-bezier(0,0,.2,1); }
   [data-state="done"] .record-dot::after { inset:4px 6px 6px 6px; width:4px; height:8px; border-radius:0; background:none; border:solid var(--job-surface); border-width:0 2px 2px 0; transform:rotate(45deg); }
   #recordWave { flex:none; width:128px; height:30px; }
   #recordFloatTime { font-variant-numeric:tabular-nums; font-weight:700; }
   #recordFloatStop { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:6px 15px 6px 12px; border-color:transparent; border-radius:999px; background:var(--job-ink); color:var(--job-surface); }
   #recordFloatStop i { width:11px; height:11px; border-radius:3px; background:#c2412d; }
-  #recordFloatStop:hover:not(:disabled) { background:var(--surface); }
+  @media(hover:hover) { #recordFloatStop:hover:not(:disabled) { background:var(--surface); } }
+  #recordFloatStop:active:not(:disabled) { background:var(--surface); }
   #recordFloatStop:focus-visible { outline-color:var(--job-accent); }
   body:has(.record-float[data-state]) footer { padding-bottom:70px; }
   @keyframes record-glow { from { box-shadow:0 0 0 0 #ad482566; } to { box-shadow:0 0 0 11px #ad482500; } }
@@ -231,7 +235,8 @@
   }
   .job-footer { margin-top:9px; }
   #cancel { background:transparent; border-color:var(--job-line); color:var(--job-ink); min-height:44px; font-size:.83rem; }
-  #cancel:hover:not(:disabled) { background:var(--job-track); }
+  @media(hover:hover) { #cancel:hover:not(:disabled) { background:var(--job-track); } }
+  #cancel:active:not(:disabled) { background:var(--job-track); }
   #cancel:focus-visible { outline-color:var(--job-accent); }
   #retryJob { margin-top:8px; }
   @media(min-width:651px) {
@@ -264,7 +269,8 @@
   .segmented > div { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--control-line); border-radius:12px; background:var(--surface-tint); }
   .segmented label { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:42px; padding:6px 14px; border-radius:9px; color:var(--muted); font-weight:650; cursor:pointer; }
   .segmented input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
-  .segmented label:hover { color:var(--ink); }
+  @media(hover:hover) { .segmented label:hover { color:var(--ink); } }
+  .segmented label:active { color:var(--ink); }
   .segmented label:has(:checked) { background:var(--surface); color:var(--primary); font-weight:720; box-shadow:0 0 0 1px var(--control-line); }
   .segmented label:has(:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
   .segmented small { padding:1px 7px; border-radius:99px; background:var(--secondary); color:var(--ink); font-size:.78rem; font-weight:650; }
@@ -274,6 +280,10 @@
   #reportBox summary { cursor:pointer; font-weight:600; }
   #reportText, #promptText { margin-top:10px; min-height:200px; }
   #reviewDraftStatus:not(:empty) { margin-top:10px; padding:8px 10px; border-inline-start:3px solid var(--accent); background:var(--surface-tint); }
+  .mission-pick { display:grid; gap:4px; margin-top:15px; }
+  .mission-pick label { font-weight:700; }
+  .mission-pick select { justify-self:start; max-width:100%; }
+  .notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:12px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-tint); }
   .mission-line { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:start; padding:11px 0; border-top:1px solid var(--line); }
   .mission-line input { margin-top:.2em; }
   .mission-line label { cursor:pointer; }
@@ -303,9 +313,12 @@
     .feedback-grid { grid-template-columns:1fr; }
     /* One scroll on a phone: the list joins the page, and the actions below it stay in reach. */
     #turns { max-height:none; overflow:visible; }
-    #turns + .controls { position:sticky; bottom:0; z-index:4; gap:6px 8px; margin-inline:-18px; padding:10px 18px; border-top:1px solid var(--line); background:var(--surface); }
+    #turns + .controls { position:sticky; bottom:0; z-index:4; align-items:stretch; gap:6px 8px; margin-inline:-18px; padding:10px 18px; border-top:1px solid var(--line); background:var(--surface); }
     #turns + .controls button { flex:1 1 0; padding-inline:8px; font-size:.85rem; line-height:1.25; word-break:keep-all; }
     #turns + .controls small { flex-basis:100%; font-size:.78rem; }
+    /* The full names do not fit two to a row on a phone. */
+    #turns + .controls .label-full { display:none; }
+    #turns + .controls .label-short { display:inline; }
     .turn { grid-template-columns:1fr 1fr; }
     .turn-content { grid-row:2; grid-column:1/-1; }
     .drop[data-attached] { grid-template-columns:auto minmax(0,1fr); }
@@ -363,7 +376,16 @@
   </section>
   <section id="uploadPanel" class="panel" data-step="1" aria-labelledby="uploadHeading">
     <h2 id="uploadHeading" tabindex="-1">녹음 준비하기</h2>
-    <p class="muted">휴대폰으로 녹음한 2인 대화를 선택하거나, 이 기기의 마이크로 바로 녹음하세요.</p>
+    <p class="muted">미션을 고른 뒤, 휴대폰으로 녹음한 2인 대화를 선택하거나 이 기기의 마이크로 바로 녹음하세요.</p>
+    <div class="mission-pick">
+      <label for="missionSelect">평가할 미션</label>
+      <select id="missionSelect" aria-describedby="missionPickNote">
+        <option value="">미션 선택 안 함</option>
+        <optgroup id="missionGroup" label="심화학습"></optgroup>
+        <option value="custom">다른 미션 직접 입력</option>
+      </select>
+      <small id="missionPickNote">고른 미션의 체크리스트로 대화에서 다룬 항목을 찾아 리뷰 초안에 넣어요. 나중에 바꿔도 돼요.</small>
+    </div>
     <div id="drop" class="drop">
       <span class="file-emblem" aria-hidden="true"><span class="file-wave"><i></i><i></i><i></i><i></i><i></i></span></span>
       <div class="file-details" aria-live="polite" aria-atomic="true">
@@ -384,7 +406,7 @@
     <p id="extensionNote" class="muted" hidden>확장 프로그램과 연결됐어요. 확장 아이콘에서 녹음하면 끝난 뒤 이 화면으로 자동으로 들어와요.</p>
     <div class="controls">
       <button id="transcribe" class="primary" type="button" disabled>한국어 전사 시작</button>
-      <small>녹음이 준비되면 전사하고 다음 단계 ‘전사와 화자’로 넘어가요.</small>
+      <small>전사가 끝나면 화자를 추정해 리뷰 초안까지 바로 만들어요.</small>
     </div>
     <div class="examples">
       <p class="muted example-note">녹음 없이 흐름만 보려면 기본 예시를, 미션 체크가 채워지는 모습까지 보려면 A3-1 미션 예시를 불러오세요.</p>
@@ -405,14 +427,18 @@
   <section id="speakerPanel" class="panel" data-step="2" hidden aria-labelledby="speakerHeading">
     <h2 id="speakerHeading" tabindex="-1">전사문과 화자 확인</h2>
     <p class="muted">시간 버튼으로 원음을 확인하고, 각 구간의 역할과 텍스트를 수정하세요. 두 사람이 한 구간에 있으면 전사문 속 경계에 커서를 놓고 나누세요.</p>
+    <div id="guessedTurnsNote" class="notice" hidden>
+      <span>‘추정’이 붙은 화자는 문장 단서로 나눈 거예요. 질문하거나 설명을 요청한 구간은 평가자, 나머지는 평가받는 사람으로 봤어요. 틀린 구간은 고쳐 주세요.</span>
+      <button id="confirmSpeakers" type="button">남은 추정 그대로 확정</button>
+    </div>
     <audio id="player" controls preload="metadata" hidden></audio>
     <div class="controls">
       <small id="assigned" aria-live="polite"></small>
     </div>
     <div id="turns" role="region" aria-label="전사 구간"></div>
     <div class="controls">
-      <button id="analyze" class="primary" type="button" disabled>AI로 리뷰 초안 만들기</button>
-      <button id="quickReview" type="button" disabled>문장 단서로 빠르게 만들기</button>
+      <button id="analyze" class="primary" type="button" disabled><span class="label-full">AI로 리뷰 초안 만들기</span><span class="label-short">AI 초안 만들기</span></button>
+      <button id="quickReview" type="button" disabled><span class="label-full">문장 단서로 빠르게 만들기</span><span class="label-short">빠르게 만들기</span></button>
       <small>AI 분석을 처음 사용하면 모델을 내려받습니다.</small>
     </div>
   </section>
@@ -427,6 +453,10 @@
       </div>
     </fieldset>
     <p class="muted">두 사람의 초안을 함께 만들었어요. 상대방 초안은 위에서 골라 복사해 전해 주세요. 한쪽을 고쳐도 다른 쪽은 그대로예요.</p>
+    <div id="guessNote" class="notice" hidden>
+      <span>화자를 문장 단서로 추정해 만든 초안이에요. 인용한 발언이 누구 말인지 확인해 주세요.</span>
+      <button class="to-speakers" type="button">화자 확인하기</button>
+    </div>
     <p id="reviewNote" class="muted"></p>
     <p id="reviewDraftStatus" class="muted" role="status"></p>
     <textarea id="reviewText" aria-label="코디세이 리뷰 초안" aria-describedby="reviewNote reviewDraftStatus"></textarea>
@@ -460,7 +490,8 @@
     <h2 id="missionHeading">미션 체크</h2>
     <p class="muted">직접 확인한 항목에 체크하면 리뷰 초안의 ‘확인한 내용’에 들어가요.</p>
     <div class="controls">
-      <label>미션 <select id="missionSelect"><option value="a31">A3-1 · 문서 스캐너</option><option value="custom">다른 미션 직접 입력</option></select></label>
+      <strong id="missionName"></strong>
+      <button id="changeMission" type="button">미션 바꾸기</button>
     </div>
     <div id="customMission" hidden>
       <label for="customItems">체크리스트 항목</label>
@@ -475,7 +506,7 @@
     <div id="missionItems"></div>
     <div id="missionSources" class="controls">
       <a class="mission-link" href="https://cody-log.com/" target="_blank" rel="noopener noreferrer">Cody Log 체크리스트</a>
-      <a class="mission-link" href="https://cody-log.com/concepts?mission=A3-1" target="_blank" rel="noopener noreferrer">A3-1 기초개념</a>
+      <a id="conceptLink" class="mission-link" href="https://cody-log.com/concepts" target="_blank" rel="noopener noreferrer">기초개념</a>
     </div>
   </section>
   <section id="resultPanel" class="panel" data-step="4" hidden aria-labelledby="resultHeading">
@@ -696,17 +727,90 @@ const sample = [
   ["presenter", "그 부분은 아직 확인하지 못했어요. 두 요청이 동시에 들어오면 둘 다 저장 전 검사를 통과할 가능성이 있어서 별도 테스트를 추가하려고 합니다."]
 ];
 
-const scannerItems = [
-  ["데이터 수집과 촬영 조건 기록", /촬영|스마트폰|조명|배경 복잡도/u],
-  ["밝기 분포와 이미지 EDA", /히스토그램|밝기 분포|픽셀 분포|\bEDA\b/iu],
-  ["이미지 전처리와 엣지 검출", /전처리|캐니|엣지|에지|canny|블러/iu],
-  ["윤곽선에서 문서의 네 꼭짓점 찾기", /윤곽선|컨투어|contour|approxPolyDP/iu],
-  ["꼭짓점 정렬과 투시 변환", /투시|원근|호모그래피|꼭짓점|warpPerspective/iu],
-  ["이미지 후처리", /후처리|이진화|adaptiveThreshold/iu],
-  ["성공률과 실패 사례 평가", /성공률|실패 사례|실패율|정량|정확도/u],
-  ["문서 스캐너와 분석 보고서", /보고서|중간 결과|단계별|스캐너/u]
-];
-const misconceptions = [
+// Checklist items follow the mission checklists on Cody Log (cody-log.com). The search words beside each
+// item find the utterances that touch it; they are a hint for the reader, not a judgement.
+const missions = {
+  a11: { code: "A1-1", name: "EDA·RFM 분석", items: [
+    ["데이터 로드 및 기본 탐색", /데이터 로드|불러오|read_csv|기본 탐색|\bEDA\b|describe|컬럼|데이터 타입/iu],
+    ["분석 파이프라인 모듈화 (OOP)", /파이프라인|pipeline|클래스|class|객체지향|\bOOP\b|모듈화|메서드/iu],
+    ["멀티 모달 데이터 피처 엔지니어링", /멀티 ?모달|피처 엔지니어링|이미지 피처|벡터화|NumPy|넘파이/iu],
+    ["결측치 및 이상치 처리", /결측|이상치|\bIQR\b|\bNaN\b|null|대체값/iu],
+    ["통계 분석", /통계 분석|상관|평균|중앙값|표준편차|분산|분포|검정/u],
+    ["시각화 6종", /시각화|히스토그램|박스 ?플롯|산점도|히트맵|막대 그래프|matplotlib|seaborn/iu],
+    ["RFM 기반 고객 세분화", /\bRFM\b|세분화|세그먼트|최근성|구매 빈도|구매 금액|단골/iu],
+    ["비즈니스 인사이트 3요소", /인사이트|시사점|근거 수치|비즈니스/u]
+  ] },
+  a21: { code: "A2-1", name: "AI 수학 기초", items: [
+    ["선형대수: 행렬 변환과 분해", /행렬|선형대수|고유값|고윳값|고유벡터|\bSVD\b|특이값|특잇값/iu],
+    ["미적분: Gradient 시각화", /편미분|미분|그래디언트|그레이디언트|gradient|기울기/iu],
+    ["역전파: 연쇄 법칙 수식 유도", /역전파|연쇄 법칙|체인 룰|chain rule|backprop/iu],
+    ["최적화: 경사하강법 시각화", /경사 ?하강|학습률|러닝 레이트|learning rate|\bSGD\b|수렴/iu],
+    ["확률/통계: 손실 함수의 수학적 기반", /손실 함수|크로스 엔트로피|교차 엔트로피|\bMSE\b|가능도|우도|확률 분포/iu]
+  ] },
+  a31: { code: "A3-1", name: "문서 스캐너", conceptScope: "Canny, 투시 변환, 적응형 이진화", items: [
+    ["데이터 수집", /촬영|스마트폰|조명|배경 복잡도/u],
+    ["이미지 탐색적 분석(EDA)", /히스토그램|밝기 분포|픽셀 분포|\bEDA\b/iu],
+    ["이미지 전처리 및 엣지 검출", /전처리|캐니|엣지|에지|canny|블러/iu],
+    ["문서 윤곽선 추출", /윤곽선|컨투어|contour|approxPolyDP/iu],
+    ["기하학적 변환", /투시|원근|호모그래피|꼭짓점|warpPerspective/iu],
+    ["이미지 후처리", /후처리|이진화|adaptiveThreshold/iu],
+    ["정량적 성능 평가", /성공률|실패 사례|실패율|정량|정확도/u],
+    ["웹캠 보드 (선택)", /웹캠|webcam|실시간 영상|카메라 영상/iu],
+    ["문서 스캐너와 분석 보고서", /보고서|중간 결과|단계별|스캐너/u]
+  ] },
+  a32: { code: "A3-2", name: "객체 추적", items: [
+    ["영상 입출력 및 제어", /영상 입출력|비디오|프레임|VideoCapture|\bFPS\b|일시 ?정지|재생 속도/iu],
+    ["배경 차분(Background Subtraction)", /배경 차분|배경 제거|background subtract|\bMOG2?\b|\bKNN\b|전경 마스크/iu],
+    ["객체 감지", /객체 감지|객체 검출|바운딩 박스|bounding box|컨투어|윤곽선|최소 면적/iu],
+    ["객체 추적 (Tracker 클래스)", /추적|트래커|tracker|중심점|centroid|아이디 부여|ID를? 부여/iu],
+    ["특징점 매칭", /특징점|\bORB\b|\bSIFT\b|매칭|디스크립터|descriptor|keypoint/iu],
+    ["정량적 성능 측정", /성능 측정|처리 속도|\bFPS\b|\bIoU\b|정확도|오탐/iu]
+  ] },
+  a41: { code: "A4-1", name: "TF-IDF 검색", items: [
+    ["데이터 준비 및 전처리", /전처리|토큰화|토크나이|불용어|형태소|코퍼스|말뭉치/u],
+    ["TF-IDF 직접 구현", /TF-?IDF|단어 빈도|역문서 빈도|문서 빈도|\bIDF\b|\bTF\b/iu],
+    ["문서 검색 시스템", /검색|코사인 유사도|유사도|랭킹|쿼리|질의/u],
+    ["문서 분류 실험", /문서 분류|분류기|나이브 베이즈|로지스틱|\bF1\b|혼동 행렬/iu]
+  ] },
+  a42: { code: "A4-2", name: "정규식·감성 분석", items: [
+    ["정규표현식 기반 정보 추출", /정규 ?표현식|정규식|regex|패턴|캡처 그룹|정보 추출/iu],
+    ["감성 사전 및 감성 분석", /감성|긍정|부정|감정 사전|극성|polarity/iu],
+    ["시스템 평가", /정확도|정밀도|재현율|\bF1\b|오분류|평가 지표|테스트 세트/iu]
+  ] },
+  a51: { code: "A5-1", name: "지도학습", items: [
+    ["데이터 생성 및 Git 환경 구성", /데이터 생성|합성 데이터|깃|\bGit\b|브랜치|커밋|저장소/iu],
+    ["규칙 기반 베이스라인 구현", /규칙 기반|베이스라인|baseline|조건문|룰 기반/iu],
+    ["데이터 파이프라인", /파이프라인|pipeline|스케일링|인코딩|결측|train.?test|데이터 분할/iu],
+    ["모델링 및 성능 최적화", /모델링|하이퍼파라미터|튜닝|교차 검증|그리드 서치|랜덤 포레스트|로지스틱|\bAUC\b|과적합/iu]
+  ] },
+  a52: { code: "A5-2", name: "XAI·군집화", items: [
+    ["데이터 준비", /데이터 준비|데이터셋|전처리|결측|스케일링/u],
+    ["고객 군집화(Clustering)", /군집|클러스터|k-?means|실루엣|엘보|\bDBSCAN\b/iu],
+    ["모델 해석(XAI)", /\bXAI\b|\bSHAP\b|\bLIME\b|설명 가능|특성 중요도|피처 중요도|모델 해석/iu],
+    ["인사이트 리포트", /인사이트|리포트|보고서|시사점/u]
+  ] },
+  a61: { code: "A6-1", name: "자동 미분", items: [
+    ["텐서 및 자동 미분 엔진", /텐서|tensor|자동 미분|autograd|계산 그래프|backward/iu],
+    ["무결성 검증 시스템(Gradient Checking)", /그래디언트 체크|그레이디언트 체크|gradient check|수치 미분|유한 차분|무결성/iu],
+    ["레이어 및 초기화 전략", /레이어|계층|초기화|Xavier|자비에|활성화 함수|\bReLU\b/iu],
+    ["학습 및 최적화", /옵티마이저|optimizer|\bSGD\b|\bAdam\b|학습률|에폭|epoch|학습 루프/iu]
+  ] },
+  a62: { code: "A6-2", name: "성능 진단", items: [
+    ["Few-shot 전이 학습 및 오차 분석", /few-?shot|퓨샷|전이 학습|파인 ?튜닝|fine-?tun|사전 학습/iu],
+    ["시계열 예측 및 베이스라인 비교", /시계열|time series|베이스라인|baseline|이동 평균/iu],
+    ["편향/분산(Bias/Variance) 진단", /편향|분산|bias|variance|과적합|과소적합|학습 곡선/iu],
+    ["데이터 누수(Data Leakage) 방지", /누수|leakage|리키지|미래 정보|검증 세트/iu],
+    ["오차 분석 태그 체계", /오차 분석|에러 분석|태그|실패 유형|error analysis/iu]
+  ] },
+  a71: { code: "A7-1", name: "AI 서비스 프로젝트", items: [
+    ["주제 선택", /주제|문제 정의|아이디어/u],
+    ["팀 구성", /팀 구성|역할 분담|팀원|담당/u],
+    ["서비스 기획서 작성", /기획서|요구 ?사항|사용자 시나리오|기능 정의/u],
+    ["AI 서비스 개발", /\bAPI\b|배포|서빙|프론트엔드|백엔드|데모|엔드포인트/iu],
+    ["프로젝트 문서화", /문서화|README|리드미|발표 자료|회고/iu]
+  ] }
+};
+missions.a31.concepts = [
   {
     title: "Canny의 임계값",
     match: /(?:캐니|canny).*(?:임계값|임곗값).*(?:하나|한 개|1개|한번|한 번)/iu,
@@ -723,7 +827,30 @@ const misconceptions = [
     explanation: "적응형 이진화는 각 픽셀 주변의 밝기를 바탕으로 위치에 따라 임계값을 계산해요."
   }
 ];
-const missionPractice = { checked: { a31: new Set(), custom: new Set() }, custom: [], concepts: [] };
+for (const [key, mission] of Object.entries(missions)) {
+  $("missionGroup").append(new Option(`${mission.code} · ${mission.name}`, key));
+}
+// Records saved before the checklist followed Cody Log name some A3-1 items differently.
+const renamedItems = {
+  "데이터 수집과 촬영 조건 기록": "데이터 수집", "밝기 분포와 이미지 EDA": "이미지 탐색적 분석(EDA)",
+  "이미지 전처리와 엣지 검출": "이미지 전처리 및 엣지 검출", "윤곽선에서 문서의 네 꼭짓점 찾기": "문서 윤곽선 추출",
+  "꼭짓점 정렬과 투시 변환": "기하학적 변환", "성공률과 실패 사례 평가": "정량적 성능 평가"
+};
+const missionPractice = {
+  checked: Object.fromEntries([...Object.keys(missions), "custom"].map(key => [key, new Set()])), custom: [], concepts: []
+};
+
+// The mission chosen on the first screen, with its checklist and the items the user ticked.
+function selectedMission() {
+  const key = $("missionSelect").value;
+  const mission = missions[key] ?? null;
+  return {
+    key, mission,
+    items: mission ? mission.items : key === "custom" ? missionPractice.custom : [],
+    checks: missionPractice.checked[key] ?? new Set(),
+    concepts: mission ? mission.concepts ?? [] : key === "custom" ? missionPractice.concepts : []
+  };
+}
 
 // Review sentences quote one verified utterance (e) and, when the criterion has one, the turn before it (c).
 const reviewPhrases = {
@@ -914,7 +1041,10 @@ function updateControls() {
   const count = role => usable.filter(turn => turn.role === role).length;
   const bothRoles = count("reviewer") > 0 && count("presenter") > 0;
   const hint = bothRoles ? "" : " · 두 역할 모두 발언을 지정해 주세요.";
-  $("assigned").textContent = `평가자 ${count("reviewer")} · 평가받는 사람 ${count("presenter")} · 확인 필요 ${pending}${hint}`;
+  const guessed = state.turns.filter(turn => turn.guessed).length;
+  $("guessedTurnsNote").hidden = !guessed;
+  $("assigned").textContent = `평가자 ${count("reviewer")} · 평가받는 사람 ${count("presenter")} · 확인 필요 ${pending}` +
+    (guessed ? ` · 추정 ${guessed}` : "") + hint;
   $("analyze").disabled = busy || pending > 0 || !bothRoles;
   $("quickReview").disabled = $("analyze").disabled;
   $("turns").inert = busy;
@@ -940,8 +1070,8 @@ function snapshot() {
   };
   return {
     id: state.sessionId, title: state.sessionTitle, createdAt: state.sessionCreated, updatedAt: Date.now(),
-    turns: state.turns.map(({ role, text, start, end, originalText }) =>
-      ({ role, text, start, end, ...(originalText && { originalText }) })),
+    turns: state.turns.map(({ role, text, start, end, originalText, guessed }) =>
+      ({ role, text, start, end, ...(originalText && { originalText }), ...(guessed && { guessed }) })),
     myRole: $("myRole").value,
     mission: {
       selected: $("missionSelect").value,
@@ -1065,7 +1195,9 @@ async function openSession(id) {
     $("customItems").value = record.mission.customItems;
     $("customConcepts").value = record.mission.customConcepts;
     applyCustomMission();
-    for (const [key, names] of Object.entries(record.mission.checked)) missionPractice.checked[key] = new Set(names);
+    for (const [key, names] of Object.entries(record.mission.checked)) {
+      missionPractice.checked[key] = new Set(names.map(name => renamedItems[name] ?? name));
+    }
     $("myRole").value = record.myRole;
     revealTurns(record.turns.map(turn => ({ ...turn })));
     if (record.feedback) renderFeedback(...record.feedback);
@@ -1230,9 +1362,7 @@ function clipQuote(text, limit = 80) {
 }
 
 function missionCoverage() {
-  const mission = $("missionSelect").value;
-  const items = mission === "a31" ? scannerItems : missionPractice.custom;
-  const checks = missionPractice.checked[mission];
+  const { mission, items, checks } = selectedMission();
   const usable = state.turns.filter(turn => turn.role && turn.role !== "skip" && turn.text.trim());
   const checked = [];
   const discussed = [];
@@ -1242,7 +1372,7 @@ function missionCoverage() {
       discussed.push(name);
     }
   }
-  return { checked, discussed, name: mission === "a31" ? "A3-1" : "직접 입력한" };
+  return { checked, discussed, name: mission ? mission.code : "직접 입력한" };
 }
 
 function composeReview(author) {
@@ -1338,22 +1468,25 @@ $("replaceDraft").addEventListener("click", () => {
 });
 
 function renderMission() {
-  const mission = $("missionSelect").value;
-  const builtIn = mission === "a31";
+  const { key, mission, items, checks, concepts: rules } = selectedMission();
+  const builtIn = Boolean(mission);
   const selectedRole = $("myRole").value;
   scheduleSave();
   const usable = state.turns.filter(turn => turn.role && turn.role !== "skip" && turn.text.trim());
   const own = usable.filter(turn => turn.role === selectedRole);
-  const items = builtIn ? scannerItems : missionPractice.custom;
-  const checks = missionPractice.checked[mission];
   const checklist = $("missionItems");
   const count = () => {
     $("missionStatus").textContent = items.length
       ? `${checks.size}/${items.length}개 직접 확인 · 관련 발언은 전사문에서 검색어로 찾습니다.`
-      : "미션의 체크리스트를 붙여넣어 시작하세요.";
+      : key === "custom" ? "미션의 체크리스트를 붙여넣어 시작하세요." : "첫 화면에서 미션을 고르면 체크리스트가 나와요.";
   };
-  $("customMission").hidden = builtIn;
+  $("missionName").textContent = $("missionSelect").selectedOptions[0].textContent;
+  $("customMission").hidden = key !== "custom";
   $("missionSources").hidden = !builtIn;
+  if (builtIn) {
+    $("conceptLink").href = `https://cody-log.com/concepts?mission=${mission.code}`;
+    $("conceptLink").textContent = `${mission.code} 기초개념`;
+  }
   checklist.replaceChildren();
   for (const [index, [name, matcher]] of items.entries()) {
     const row = field("div", undefined, "mission-line");
@@ -1410,7 +1543,7 @@ function renderMission() {
     const metric = field("div", undefined, "metric");
     const label = field("small", `${name} · ${amount}개`);
     const percent = own.length ? Math.round(100 * amount / own.length) : 0;
-    metric.append(label, field("strong", own.length ? `${percent}%` : "—"));
+    metric.append(label, field("strong", own.length ? `${percent}%` : "없음"));
     if (own.length) {
       const meter = field("meter");
       meter.max = 100;
@@ -1421,7 +1554,6 @@ function renderMission() {
     }
     $("speechMetrics").append(metric);
   }
-  const rules = builtIn ? misconceptions : missionPractice.concepts;
   if (!rules.length) {
     $("conceptNote").textContent = "이 미션의 오개념 기준은 아직 등록되어 있지 않아요.";
     return;
@@ -1444,7 +1576,7 @@ function renderMission() {
   $("conceptNote").textContent = flags
     ? `${flags}개 발언이 등록한 오개념 표현과 일치해요. 원음과 앞뒤 문맥을 확인하세요.`
     : builtIn
-      ? "일치한 후보가 없어요. A3-1 확인 범위는 Canny, 투시 변환, 적응형 이진화예요."
+      ? `일치한 후보가 없어요. ${mission.code} 확인 범위는 ${mission.conceptScope}예요.`
       : "직접 등록한 오개념 표현과 일치한 후보가 없어요.";
 }
 
@@ -1473,6 +1605,19 @@ for (const input of authorInputs) {
     showReviewDrafts();
   });
 }
+$("confirmSpeakers").addEventListener("click", () => {
+  for (const turn of state.turns) delete turn.guessed;
+  renderTurns();
+  updateControls();
+  scheduleSave();
+  // The draft made from the guess stays as it is; only its "guessed" marking goes.
+  if (state.feedbackArgs) renderFeedback(...state.feedbackArgs);
+  else $("speakerHeading").focus();
+});
+$("changeMission").addEventListener("click", () => {
+  step(1);
+  $("missionSelect").focus();
+});
 $("applyItems").addEventListener("click", () => {
   applyCustomMission();
   renderMission();
@@ -1912,14 +2057,18 @@ function renderTurns() {
     actions.append(play, document.createElement("br"), split);
     const select = field("select");
     select.setAttribute("aria-label", `${index + 1}번 구간 화자`);
-    for (const [value, label] of Object.entries({ "": "화자 지정", ...roles, skip: "제외" })) {
-      const option = field("option", label);
+    const speakers = { "": "화자 지정", ...roles, skip: "제외" };
+    for (const [value, label] of Object.entries(speakers)) {
+      const option = field("option", value === turn.role && turn.guessed ? `${label} · 추정` : label);
       option.value = value;
       select.append(option);
     }
     select.value = turn.role;
     select.addEventListener("change", () => {
       turn.role = select.value;
+      // A speaker the user chose is no longer a guess.
+      delete turn.guessed;
+      for (const option of select.options) option.textContent = speakers[option.value];
       transcriptChanged();
     });
     const content = field("div", undefined, "turn-content");
@@ -1971,8 +2120,8 @@ function runWorker(task, transfer = []) {
       if (data.type === "retryCpu") finish(resolve, null);
       if (data.type === "error") finish(reject, new Error(data.message));
     };
-    worker.onerror = event => finish(reject, new Error(event.message || "브라우저 작업을 시작하지 못했어요."));
-    worker.onmessageerror = () => finish(reject, new Error("브라우저 작업의 응답을 읽지 못했어요."));
+    worker.onerror = event => finish(reject, new Error(event.message || "브라우저 작업을 시작하지 못했어요. 다시 시도를 눌러 주세요."));
+    worker.onmessageerror = () => finish(reject, new Error("브라우저 작업의 응답을 읽지 못했어요. 다시 시도를 눌러 주세요."));
     try {
       worker.postMessage(task, transfer);
     } catch (error) {
@@ -2125,7 +2274,7 @@ function formatEvidence(entry) {
   const line = (turn, label = roles[turn.role]) => `[${timestamp(turn.start)}] ${label} “${turn.text}”`;
   const context = entry.context ? line(entry.context, contextLabel(entry)) + "\n" : "";
   const observation = feedbackObservation(entry);
-  const reason = observation ? ` — ${observation}` : "";
+  const reason = observation ? `\n관찰: ${observation}` : "";
   return context + line(entry.evidence) + reason;
 }
 
@@ -2187,7 +2336,10 @@ function renderFeedback(outputs, includedCount, excludedCount, quick = false, su
   if (reviewedWindows < outputs.length) review.push("분석 응답이 확인되지 않은 구간이 있어 원문 확인이 필요합니다.");
   const title = state.demo ? "[예시 대화]\n\n" : "";
   const source = quick ? "[문장 단서 기반 초안]\n\n" : "";
-  const labels = [state.demo && "예시 대화로 만든 초안", quick && "문장 단서 기반 초안"].filter(Boolean);
+  const guessed = state.turns.some(turn => turn.guessed);
+  $("guessNote").hidden = !guessed;
+  const labels = [state.demo && "예시 대화로 만든 초안", quick && "문장 단서 기반 초안", guessed && "화자를 추정한 초안"]
+    .filter(Boolean);
   state.feedback = { summary, held, labels, incomplete: reviewedWindows < outputs.length };
   state.feedbackArgs = [outputs, includedCount, excludedCount, quick, supplement];
   $("reportText").value = title + source + review.join("\n\n");
@@ -2264,8 +2416,16 @@ $("transcribe").addEventListener("click", () => {
       const turns = result.map(turn => ({ ...correctTranscribedTerms(turn), role: "" }));
       const corrected = turns.filter(turn => turn.originalText).length;
       const note = corrected ? ` 용어를 보정한 ${corrected}개 구간은 원래 전사와 비교할 수 있어요.` : "";
-      showStatus(`전사를 마쳤어요. ${turns.length}개 구간의 화자를 지정해 주세요.${note}`);
+      const split = guessSpeakers(turns);
       revealTurns(turns);
+      if (!split) {
+        showStatus(`전사를 마쳤어요. 화자를 나누지 못해서 ${turns.length}개 구간의 화자를 직접 지정해 주세요.${note}`);
+        return;
+      }
+      // With both speakers found the draft follows at once; the guess stays marked until the user confirms it.
+      const included = includedTurns();
+      renderFeedback(quickAssessment(included), included.length, 0, true);
+      showStatus(`전사를 마치고 리뷰 초안까지 만들었어요. 화자는 문장 단서로 추정했으니 ‘전사와 화자’에서 확인해 주세요.${note}`);
     };
   });
 });
@@ -2298,6 +2458,16 @@ $("missionDemo").addEventListener("click", () => loadExample(scannerSample, "pre
 function includedTurns() {
   return state.turns.flatMap((turn, index) =>
     turn.role === "skip" ? [] : [{ ...turn, id: index + 1, text: turn.text.trim() }]);
+}
+
+// A first guess for a two-person review: whoever asks or requests is the reviewer, the other is the presenter.
+// Returns false, leaving the turns unassigned, when that puts everything on one side.
+function guessSpeakers(turns) {
+  const asks = text => isQuestion(text) || /(?:설명해|보여|말씀해|알려|확인해)\s?주(?:세요|시죠|십시오)/u.test(text);
+  const guesses = turns.map(turn => asks(turn.text) ? "reviewer" : "presenter");
+  if (new Set(guesses).size < 2) return false;
+  turns.forEach((turn, index) => Object.assign(turn, { role: guesses[index], guessed: true }));
+  return true;
 }
 
 function isQuestion(text) {
