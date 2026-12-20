@@ -66,13 +66,16 @@
   .panel { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:26px; margin-bottom:18px; }
   .panel > h2 { margin-bottom:4px; }
   .controls { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:15px; }
+  .examples { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .examples .controls { margin-top:10px; }
+  .example-note { font-size:.88rem; }
   button, select, input, textarea { font:inherit; }
   button, .file-button, select { min-height:44px; border:1px solid var(--control-line); border-radius:9px; padding:7px 12px; background:var(--surface); color:var(--ink); }
   button, .file-button { font-weight:700; cursor:pointer; }
   button:hover:not(:disabled), .file-button:hover { background:var(--secondary); }
   button.primary { background:var(--primary); color:var(--surface); border-color:var(--primary); padding-inline:16px; }
   button.primary:hover:not(:disabled) { background:var(--primary-hover); }
-  button:disabled { cursor:default; opacity:.48; }
+  button:disabled { cursor:default; opacity:.6; }
   :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
   .drop { position:relative; border:1px dashed var(--control-line); border-radius:13px; background:var(--surface-tint); display:grid; justify-items:center; text-align:center; gap:6px; margin-top:17px; padding:24px 14px; }
   .drop.drag { background:var(--secondary); }
@@ -90,7 +93,8 @@
   .file-button { margin-top:7px; display:inline-flex; align-items:center; }
   .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .file-button:has(input:focus-visible) { outline:3px solid var(--accent); outline-offset:3px; }
-  label.check { display:flex; align-items:baseline; gap:8px; margin-top:15px; }
+  label.check { display:flex; align-items:center; gap:10px; min-height:44px; margin-top:8px; cursor:pointer; }
+  input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--primary); }
   #recordTime { font-variant-numeric:tabular-nums; font-weight:700; }
   #reviewChecksHeading { margin-top:20px; }
   .review-checks { list-style:none; display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; margin:8px 0 14px; padding:0; }
@@ -242,6 +246,7 @@
   .turn button { font-variant-numeric:tabular-nums; font-size:.85rem; }
   .turn select { width:100%; font-size:.88rem; }
   .turn-content { min-width:0; }
+  .turn textarea { field-sizing:content; }
   .term-correction { color:var(--muted); font-size:.83rem; margin-top:5px; overflow-wrap:anywhere; }
   textarea { display:block; width:100%; min-height:65px; padding:10px; border:1px solid var(--control-line); border-radius:9px; color:var(--ink); background:var(--surface-tint); resize:vertical; }
   .feedback-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:15px; }
@@ -251,6 +256,8 @@
   .criterion { border-top:1px solid var(--line); margin-top:12px; padding-top:12px; }
   .criterion p { margin-top:7px; overflow-wrap:anywhere; }
   blockquote { margin:9px 0; padding:8px 10px; border-left:3px solid var(--accent); background:var(--surface-tint); overflow-wrap:anywhere; }
+  /* The utterance before the evidence is context: it is set lighter than the evidence itself. */
+  blockquote.context { padding-block:4px; border-left-color:var(--line); background:none; color:var(--muted); font-size:.9rem; }
   .citation { padding:3px 9px; min-height:32px; font-size:.78rem; margin-bottom:4px; font-variant-numeric:tabular-nums; }
   .segmented { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:15px; border:0; padding:0; min-width:0; }
   .segmented legend { float:inline-start; padding:0; }
@@ -261,13 +268,15 @@
   .segmented label:has(:checked) { background:var(--surface); color:var(--primary); font-weight:720; box-shadow:0 0 0 1px var(--control-line); }
   .segmented label:has(:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
   .segmented small { padding:1px 7px; border-radius:99px; background:var(--secondary); color:var(--ink); font-size:.78rem; font-weight:650; }
-  #reviewText { margin-top:12px; min-height:200px; }
+  /* The draft is the thing to check and copy, so the editor grows with it and the page scrolls. */
+  #reviewText { margin-top:12px; min-height:200px; field-sizing:content; }
   #reportBox { margin-top:18px; }
   #reportBox summary { cursor:pointer; font-weight:600; }
   #reportText, #promptText { margin-top:10px; min-height:200px; }
   #reviewDraftStatus:not(:empty) { margin-top:10px; padding:8px 10px; border-inline-start:3px solid var(--accent); background:var(--surface-tint); }
   .mission-line { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:start; padding:11px 0; border-top:1px solid var(--line); }
-  .mission-line input { margin-top:.35em; accent-color:var(--primary); }
+  .mission-line input { margin-top:.2em; }
+  .mission-line label { cursor:pointer; }
   .mission-line small { grid-column:2/-1; }
   .speech-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:8px; margin-block:10px; }
   .metric { border:1px solid var(--line); border-radius:12px; padding:11px; min-width:0; background:var(--surface-tint); }
@@ -284,9 +293,19 @@
   footer { color:var(--muted); font-size:.85rem; }
   @media(max-width:650px) {
     main { padding:30px 15px; }
+    /* Four steps share one row: the name sits under its number. */
+    .stepper { flex-wrap:nowrap; gap:2px; }
+    .stepper button { flex:1 1 0; flex-direction:column; gap:3px; min-width:0; padding:6px 2px; font-size:.78rem; line-height:1.2; word-break:keep-all; }
+    html { scroll-padding-top:92px; }
+    .panel h2 { scroll-margin-top:92px; }
     .header-inner { padding-inline:15px; }
     .panel { padding:18px; }
     .feedback-grid { grid-template-columns:1fr; }
+    /* One scroll on a phone: the list joins the page, and the actions below it stay in reach. */
+    #turns { max-height:none; overflow:visible; }
+    #turns + .controls { position:sticky; bottom:0; z-index:4; gap:6px 8px; margin-inline:-18px; padding:10px 18px; border-top:1px solid var(--line); background:var(--surface); }
+    #turns + .controls button { flex:1 1 0; padding-inline:8px; font-size:.85rem; line-height:1.25; word-break:keep-all; }
+    #turns + .controls small { flex-basis:100%; font-size:.78rem; }
     .turn { grid-template-columns:1fr 1fr; }
     .turn-content { grid-row:2; grid-column:1/-1; }
     .drop[data-attached] { grid-template-columns:auto minmax(0,1fr); }
@@ -365,8 +384,14 @@
     <p id="extensionNote" class="muted" hidden>확장 프로그램과 연결됐어요. 확장 아이콘에서 녹음하면 끝난 뒤 이 화면으로 자동으로 들어와요.</p>
     <div class="controls">
       <button id="transcribe" class="primary" type="button" disabled>한국어 전사 시작</button>
-      <button id="demo" type="button">예시 대화 불러오기</button>
-      <button id="missionDemo" type="button">A3-1 예시 대화</button>
+      <small>녹음이 준비되면 전사하고 다음 단계 ‘전사와 화자’로 넘어가요.</small>
+    </div>
+    <div class="examples">
+      <p class="muted example-note">녹음 없이 흐름만 보려면 기본 예시를, 미션 체크가 채워지는 모습까지 보려면 A3-1 미션 예시를 불러오세요.</p>
+      <div class="controls">
+        <button id="demo" type="button">기본 예시 대화</button>
+        <button id="missionDemo" type="button">A3-1 미션 예시 대화</button>
+      </div>
     </div>
   </section>
   <section id="historyPanel" class="panel" data-step="1" aria-labelledby="historyHeading">
@@ -456,6 +481,7 @@
   <section id="resultPanel" class="panel" data-step="4" hidden aria-labelledby="resultHeading">
     <h2 id="resultHeading" tabindex="-1">역할별 피드백</h2>
     <p id="coverage" class="muted"></p>
+    <p id="audioNote" class="muted" hidden>원음이 없는 대화라서 시각 버튼으로 다시 들을 수는 없어요.</p>
     <div id="feedback" class="feedback-grid"></div>
     <div class="controls"><button id="toReview" type="button">리뷰 초안으로 돌아가기</button></div>
   </section>
@@ -1220,7 +1246,7 @@ function missionCoverage() {
 }
 
 function composeReview(author) {
-  const { summary, held, prefix, incomplete } = state.feedback;
+  const { summary, held, labels, incomplete } = state.feedback;
   // The review addresses the other person.
   const target = author === "presenter" ? "reviewer" : "presenter";
   const rated = summary.filter(item => item.criterion.role === target);
@@ -1254,14 +1280,16 @@ function composeReview(author) {
   const sections = [["확인한 내용", covered], ["잘한 점", good], ["개선 제안", better]]
     .filter(([, lines]) => lines.length)
     .map(([title, lines]) => `[${title}]\n${lines.map(line => "- " + line).join("\n")}`);
-  const notes = [target === "presenter"
+  // How the draft was made is said beside the editor, so that it is not pasted into the review.
+  const notes = labels.length ? [`${labels.join(" · ")}이에요.`] : [];
+  notes.push(target === "presenter"
     ? "평가자가 평가받는 사람에게 쓰는 리뷰예요."
-    : "평가받는 사람이 평가자에게 쓰는 리뷰예요."];
+    : "평가받는 사람이 평가자에게 쓰는 리뷰예요.");
   const missing = held.filter(criterion => criterion.role === target).map(criterion => `‘${criterion.title}’`);
   if (missing.length) notes.push(`근거 발언을 찾지 못한 ${missing.join(", ")} 항목은 리뷰에 넣지 않았어요.`);
   if (covered.length) notes.push(`확인한 내용은 ${coverage.name} 미션 체크에서 가져왔어요.`);
   if (incomplete) notes.push("분석 응답을 확인하지 못한 구간이 있어 원문 확인이 필요해요.");
-  return { text: prefix + (sections.join("\n\n") || "근거 발언을 확인한 뒤 리뷰를 작성해 주세요."), note: notes.join(" ") };
+  return { text: sections.join("\n\n") || "근거 발언을 확인한 뒤 리뷰를 작성해 주세요.", note: notes.join(" ") };
 }
 
 function composeReviews() {
@@ -2069,7 +2097,9 @@ function contextLabel(entry) {
 
 function addEvidence(parent, entry, label) {
   if (entry.context) {
-    parent.append(field("p", contextLabel(entry), "muted"), quoteEvidence(entry.context));
+    const context = quoteEvidence(entry.context);
+    context.classList.add("context");
+    parent.append(field("p", contextLabel(entry), "muted"), context);
   }
   parent.append(field("p", `${label} · ${roles[entry.evidence.role]}`, "muted"), quoteEvidence(entry.evidence));
   const observation = feedbackObservation(entry);
@@ -2106,6 +2136,7 @@ function renderFeedback(outputs, includedCount, excludedCount, quick = false, su
   const mode = quick ? "문장 단서 기반 초안 · " : "로컬 AI 분석 · ";
   const supplementNote = supplement.length ? " · AI 근거가 부족한 항목은 문장 단서로 보완" : "";
   $("coverage").textContent = (state.demo ? "예시 대화 · " : "") + mode + counts + " · 항목별 1–5점" + supplementNote;
+  $("audioNote").hidden = Boolean(state.audioUrl);
   const review = [];
   const summary = [];
   const held = [];
@@ -2156,7 +2187,8 @@ function renderFeedback(outputs, includedCount, excludedCount, quick = false, su
   if (reviewedWindows < outputs.length) review.push("분석 응답이 확인되지 않은 구간이 있어 원문 확인이 필요합니다.");
   const title = state.demo ? "[예시 대화]\n\n" : "";
   const source = quick ? "[문장 단서 기반 초안]\n\n" : "";
-  state.feedback = { summary, held, prefix: title + source, incomplete: reviewedWindows < outputs.length };
+  const labels = [state.demo && "예시 대화로 만든 초안", quick && "문장 단서 기반 초안"].filter(Boolean);
+  state.feedback = { summary, held, labels, incomplete: reviewedWindows < outputs.length };
   state.feedbackArgs = [outputs, includedCount, excludedCount, quick, supplement];
   $("reportText").value = title + source + review.join("\n\n");
   $("reportBox").hidden = false;
