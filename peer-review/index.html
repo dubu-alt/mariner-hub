@@ -281,10 +281,27 @@
   #reportText, #promptText { margin-top:10px; min-height:200px; }
   #reviewDraftStatus:not(:empty) { margin-top:10px; padding:8px 10px; border-inline-start:3px solid var(--accent); background:var(--surface-tint); }
   /* Mission picker: track, then stage, then the one to three missions of that stage. */
-  .mission-pick { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:15px; }
+  .mission-pick { display:grid; grid-template-columns:minmax(0,1fr); margin-top:15px; }
   .mission-pick .segmented { margin-top:0; }
   .mission-pick .segmented legend { font-weight:700; }
   .stage-pick, .mission-cards { margin:0; padding:0; border:0; min-width:0; }
+  /* Spacing sits on the rows, not in a grid gap, so the panel can shrink to nothing. */
+  .mission-pick > :is(p, small), :is(.mission-panel, .panel-ghost) > fieldset { margin-top:10px; }
+  .mission-panel, .panel-ghost { display:grid; grid-template-columns:minmax(0,1fr); }
+  .mission-panel { position:relative; }
+  .mission-panel[data-moving] { overflow:clip; overflow-clip-margin:6px; }
+  .panel-ghost { position:absolute; inset:0 0 auto; pointer-events:none; }
+  /* Selection mark that slides between the options of a group.
+     After "Animated Tabs" by Julien Thibeaut (motion-primitives) on 21st.dev (MIT), rebuilt without a framework. */
+  [data-slide] { position:relative; }
+  .slide-mark { position:absolute; top:0; left:0; border-radius:9px; pointer-events:none; }
+  .segmented .slide-mark { background:var(--surface); box-shadow:0 0 0 1px var(--control-line); }
+  .segmented > [data-slide] label { z-index:1; }
+  .segmented > [data-slide]:has(.slide-mark:not([hidden])) label:has(:checked) { background:none; box-shadow:none; }
+  /* Lies over the option it marks, so it is blended in to keep the label readable. */
+  .stage-pick .slide-mark { z-index:1; border:2px solid var(--primary); background:var(--secondary); mix-blend-mode:multiply; }
+  .stage-pick > [data-slide]:has(.slide-mark:not([hidden])) label:has(:checked) { border-color:var(--control-line); background:var(--surface); box-shadow:none; }
+  @media(forced-colors:active) { .slide-mark { border:2px solid Highlight; } }
   .stage-pick > div { display:grid; grid-template-columns:repeat(7, minmax(0,52px)); gap:6px; }
   .mission-cards legend { margin-bottom:6px; padding:0; color:var(--muted); font-size:.9rem; font-weight:650; }
   .mission-cards > div { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(240px,100%), 1fr)); gap:8px; }
@@ -298,6 +315,10 @@
   .mission-cards label:has(:checked) b::after { content:" ✓"; }
   :is(.stage-pick, .mission-cards) label:has(:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
   .mission-picked { font-weight:650; }
+  @media(prefers-reduced-motion:no-preference) {
+    .slide-mark { transition:transform .3s cubic-bezier(.3,1.15,.5,1), width .3s cubic-bezier(.3,1.15,.5,1), height .3s cubic-bezier(.3,1.15,.5,1); }
+    .mission-pick label { transition:color .18s, background-color .18s, border-color .18s, box-shadow .18s; }
+  }
   .notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:12px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-tint); }
   /* Announcement pill above the title; it opens the update log. */
   .update-pill { display:inline-flex; align-items:center; gap:8px; max-width:100%; margin:0 0 14px; padding:5px 14px 5px 6px; border-color:var(--line); border-radius:999px; font-size:.9rem; font-weight:600; }
@@ -406,7 +427,7 @@
   <div class="intro">
     <button id="updatesOpen" class="update-pill" type="button" aria-haspopup="dialog">
       <span class="update-tag">새 소식</span>
-      <span>미션을 단계별로 골라요</span>
+      <span>미션 고르기가 부드러워졌어요</span>
       <span class="update-more"><span>내역 보기 </span><i aria-hidden="true">→</i></span>
     </button>
     <h1>동료평가 리뷰 초안 쓰기</h1>
@@ -462,14 +483,16 @@
           <label><input type="radio" name="missionTrack" value="custom"><span>직접 입력</span></label>
         </div>
       </fieldset>
-      <fieldset id="missionStages" class="stage-pick" hidden>
-        <legend class="sr-only">단계</legend>
-        <div></div>
-      </fieldset>
-      <fieldset id="missionCards" class="mission-cards" hidden>
-        <legend id="missionCourse"></legend>
-        <div></div>
-      </fieldset>
+      <div id="missionPanel" class="mission-panel">
+        <fieldset id="missionStages" class="stage-pick" hidden>
+          <legend class="sr-only">단계</legend>
+          <div></div>
+        </fieldset>
+        <fieldset id="missionCards" class="mission-cards" hidden>
+          <legend id="missionCourse"></legend>
+          <div></div>
+        </fieldset>
+      </div>
       <p id="missionPicked" class="mission-picked" role="status"></p>
       <small id="missionPickNote">고른 미션의 체크리스트로 대화에서 다룬 항목을 찾아 리뷰 초안에 넣어요. 나중에 바꿔도 돼요.</small>
     </div>
@@ -625,13 +648,20 @@
   </section>
   <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 지울 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
-<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-20-4">
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-20-5">
   <div class="updates-head">
     <h2 id="updatesHeading">업데이트 내역</h2>
     <button id="updatesClose" type="button">닫기</button>
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>미션 고르기 화면 전환</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="better">개선</span>과정과 단계를 바꾸면 선택 표시가 미끄러지듯 옮겨 가요.</li>
+        <li><span class="kind" data-kind="better">개선</span>단계와 미션 목록이 부드럽게 바뀌고, 아래 내용이 덜컥 밀리지 않아요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>미션을 단계별로 고르기</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
       <ul>
         <li><span class="kind" data-kind="better">개선</span>긴 목록 대신 과정, 단계, 미션 순서로 골라요.</li>
@@ -1141,6 +1171,78 @@ function pickerRadio(name, value) {
   Object.assign(input, { type: "radio", name, value });
   return input;
 }
+// Selection mark that slides to the checked option of a radio group.
+// After "Animated Tabs" by Julien Thibeaut (motion-primitives) on 21st.dev (MIT), rebuilt without a framework.
+function slideMark(group) {
+  const mark = document.createElement("span");
+  mark.className = "slide-mark";
+  mark.hidden = true;
+  group.prepend(mark);
+  group.dataset.slide = "";
+  const place = () => {
+    const label = group.querySelector("label:has(:checked)");
+    if (!label?.offsetWidth) { mark.hidden = true; return; }
+    // A mark that was not showing appears in place; one that was showing slides there.
+    const appearing = mark.hidden;
+    mark.hidden = false;
+    if (appearing) mark.style.transition = "none";
+    Object.assign(mark.style, {
+      width: `${label.offsetWidth}px`,
+      height: `${label.offsetHeight}px`,
+      transform: `translate(${label.offsetLeft}px, ${label.offsetTop}px)`
+    });
+    if (appearing) {
+      mark.getBoundingClientRect();
+      mark.style.transition = "";
+    }
+  };
+  new ResizeObserver(place).observe(group);
+  return place;
+}
+const placeTrackMark = slideMark($("missionTrack").querySelector("div"));
+const placeStageMark = slideMark($("missionStages").querySelector("div"));
+// Swaps what the panel shows: the old content fades out where it was, the new slides in, the height follows.
+// After "Transition Panel" by Julien Thibeaut (motion-primitives) on 21st.dev (MIT), rebuilt without a framework.
+let panelSwap = 0;
+function swapMissionPanel(parts, direction, update) {
+  const panel = $("missionPanel");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
+  const from = panel.offsetHeight;
+  panel.querySelector(".panel-ghost")?.remove();
+  for (const animation of panel.getAnimations({ subtree: true })) animation.cancel();
+  let ghost = null;
+  if (from) {
+    ghost = document.createElement("div");
+    ghost.className = "panel-ghost";
+    ghost.inert = true;
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.append(...[...panel.children].map(child => {
+      const copy = child.cloneNode(true);
+      // A part that stays is kept only for its height, so the ghost of the rest lines up.
+      if (!parts.includes(child)) copy.style.visibility = "hidden";
+      return copy;
+    }));
+    // The copies must not join the radio groups or answer to the ids of the originals.
+    for (const node of ghost.querySelectorAll("[id], [name]")) { node.removeAttribute("id"); node.removeAttribute("name"); }
+  }
+  update();
+  const to = panel.offsetHeight;
+  const run = ++panelSwap;
+  const timing = { duration: 260, easing: "cubic-bezier(.2,0,0,1)" };
+  const shift = 16 * direction;
+  if (ghost) {
+    panel.append(ghost);
+    ghost.animate({ opacity: [1, 0], transform: ["none", `translateX(${-shift}px)`] }, { duration: 150, easing: "ease-out", fill: "forwards" })
+      .onfinish = () => ghost.remove();
+  }
+  for (const part of parts) {
+    if (!part.hidden) part.animate({ opacity: [0, 1], transform: [`translateX(${shift}px)`, "none"] }, timing);
+  }
+  // Clipped while it moves, so content sliding in or out never widens the page.
+  panel.dataset.moving = "";
+  const resize = panel.animate({ height: [`${from}px`, `${to}px`] }, timing);
+  resize.onfinish = resize.oncancel = () => { if (run === panelSwap) delete panel.dataset.moving; };
+}
 function renderMissionPicker() {
   const { track, stage } = missionPick;
   const key = $("missionSelect").value;
@@ -1153,7 +1255,9 @@ function renderMissionPicker() {
   if (staged && stages.dataset.track !== track) {
     stages.dataset.track = track;
     const names = [...new Set(missionsOf(track).map(([, mission]) => mission.code.slice(0, 2)))];
-    stages.querySelector("div").replaceChildren(...names.map(name => {
+    const group = stages.querySelector("div");
+    for (const label of group.querySelectorAll("label")) label.remove();
+    group.append(...names.map(name => {
       const label = document.createElement("label");
       const course = document.createElement("span");
       course.className = "sr-only";
@@ -1184,6 +1288,8 @@ function renderMissionPicker() {
     : track === "custom" ? "체크리스트는 리뷰 초안 단계의 미션 체크에 붙여 넣어요."
     : !staged ? "미션 없이 진행해요."
     : stage ? "미션을 하나 골라 주세요." : "단계를 골라 주세요.";
+  placeTrackMark();
+  placeStageMark();
 }
 function chooseMission(key) {
   const select = $("missionSelect");
@@ -1201,15 +1307,25 @@ function syncMissionPicker() {
   missionPick.stage = mission ? mission.code.slice(0, 2) : "";
   renderMissionPicker();
 }
+// Which way new content comes in: from the right when moving to a later option, from the left to an earlier one.
+const orderOf = (name, value) => [...document.getElementsByName(name)].findIndex(input => input.value === value);
 $("missionTrack").addEventListener("change", event => {
-  Object.assign(missionPick, { track: event.target.value, stage: "" });
-  chooseMission(missionPick.track === "custom" ? "custom" : "");
+  const track = event.target.value;
+  const direction = orderOf("missionTrack", track) < orderOf("missionTrack", missionPick.track) ? -1 : 1;
+  swapMissionPanel([$("missionStages"), $("missionCards")], direction, () => {
+    Object.assign(missionPick, { track, stage: "" });
+    chooseMission(track === "custom" ? "custom" : "");
+  });
 });
 $("missionStages").addEventListener("change", event => {
-  missionPick.stage = event.target.value;
-  const list = missionsOf(missionPick.stage);
-  // A stage with a single mission needs no third choice.
-  chooseMission(list.length === 1 ? list[0][0] : "");
+  const stage = event.target.value;
+  const direction = missionPick.stage && orderOf("missionStage", stage) < orderOf("missionStage", missionPick.stage) ? -1 : 1;
+  swapMissionPanel([$("missionCards")], direction, () => {
+    missionPick.stage = stage;
+    const list = missionsOf(stage);
+    // A stage with a single mission needs no third choice.
+    chooseMission(list.length === 1 ? list[0][0] : "");
+  });
 });
 $("missionCards").addEventListener("change", event => chooseMission(event.target.value));
 syncMissionPicker();

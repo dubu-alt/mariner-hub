@@ -54,7 +54,7 @@
 - 전사는 Whisper Base(CPU), 분석은 Qwen3 0.6B(WebGPU, 안 되면 CPU)로 실행합니다. 작은 모델이라 점수의 변별력이 낮습니다. 점수는 참고용이고, 근거를 확인한 뒤 최종 리뷰는 직접 제출하세요.
 - 미션 체크리스트는 도구학습 15개(B1-1–B7-2)와 심화학습 11개(A1-1–A7-1)가 들어 있습니다. 미션 이름과 항목 이름은 [Cody Log 체크리스트](https://cody-log.com/)를 그대로 따랐고, 관련 발언을 찾는 검색어는 따로 정한 것이라 놓치거나 잘못 잡을 수 있습니다. 실제 대화로 검색어를 시험한 미션은 A3-1뿐입니다. 오개념 후보도 A3-1만 있습니다.
 - 메모는 평가 기록마다 따로 있지 않고 이 브라우저에 하나만 있습니다.
-- 업데이트 내역의 접히는 패널은 21st.dev의 Collapsible Changelog(ShadcnSpace, MIT)를, 버튼이 창으로 바뀌는 메모는 Morphing Popover(Julien Thibeaut, MIT)를 본떠 프레임워크 없이 새로 만들었습니다.
+- 업데이트 내역의 접히는 패널은 21st.dev의 Collapsible Changelog(ShadcnSpace, MIT)를, 버튼이 창으로 바뀌는 메모는 Morphing Popover(Julien Thibeaut, MIT)를, 미션 고르기의 미끄러지는 선택 표시와 목록 전환은 Animated Tabs와 Transition Panel(Julien Thibeaut, MIT)을 본떠 프레임워크 없이 새로 만들었습니다.
 - 확인한 것: 예시 대화와 합성 음원으로 녹음 → 전사 → 초안 → 저장 → 확장 전달까지의 흐름.
 - 확인하지 못한 것: 실제 사람 목소리 녹음, 실제 마이크 권한 창, 파일로 직접 연 화면에서의 녹음·저장·확장 연결.
 
