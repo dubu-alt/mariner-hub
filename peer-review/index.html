@@ -37,7 +37,7 @@
   }
   .captain-mark::before { inset:-2px; }
   .privacy { color:var(--job-muted); font-size:.84rem; }
-  main { max-width:1010px; margin:auto; padding:46px 28px 58px; }
+  main { max-width:1010px; margin:auto; padding:46px 28px 84px; }
   .intro { margin-bottom:30px; }
   /* Keeps focused controls and headings clear of the sticky step bar. */
   html { scroll-padding-top:76px; }
@@ -280,10 +280,53 @@
   #reportBox summary { cursor:pointer; font-weight:600; }
   #reportText, #promptText { margin-top:10px; min-height:200px; }
   #reviewDraftStatus:not(:empty) { margin-top:10px; padding:8px 10px; border-inline-start:3px solid var(--accent); background:var(--surface-tint); }
-  .mission-pick { display:grid; gap:4px; margin-top:15px; }
+  /* The mission names are long: the column, not the longest name, sets the width. */
+  .mission-pick { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; margin-top:15px; }
   .mission-pick label { font-weight:700; }
-  .mission-pick select { justify-self:start; max-width:100%; }
+  .mission-pick select { justify-self:start; max-width:100%; text-overflow:ellipsis; }
   .notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:12px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-tint); }
+  /* Announcement pill above the title; it opens the update log. */
+  .update-pill { display:inline-flex; align-items:center; gap:8px; max-width:100%; margin:0 0 14px; padding:5px 14px 5px 6px; border-color:var(--line); border-radius:999px; font-size:.9rem; font-weight:600; }
+  .update-pill[data-seen] { padding-inline-start:14px; }
+  .update-tag { padding:3px 10px; border-radius:999px; background:var(--primary); color:var(--surface); font-size:.8rem; font-weight:700; white-space:nowrap; }
+  .update-pill[data-seen] .update-tag { display:none; }
+  .update-more { color:var(--primary); font-weight:700; white-space:nowrap; }
+  /* Update log: one collapsible panel per update, each line tagged by kind.
+     After "Collapsible Changelog" by ShadcnSpace on 21st.dev (MIT), rebuilt without a framework. */
+  .updates { width:min(560px, calc(100% - 24px)); max-height:min(86vh, 720px); padding:0; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink); box-shadow:0 18px 48px var(--job-shadow); overflow:hidden; }
+  .updates[open] { display:flex; flex-direction:column; }
+  .updates::backdrop { background:#0b274080; }
+  .updates-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px 10px; }
+  .updates-head h2 { font-size:1.25rem; }
+  .updates-list { display:grid; gap:8px; padding:4px 20px 20px; overflow:auto; overscroll-behavior:contain; }
+  .update { border:1px solid var(--line); border-radius:12px; }
+  .update summary { display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap; min-height:44px; padding:9px 38px 9px 14px; position:relative; cursor:pointer; list-style:none; font-weight:700; border-radius:11px; }
+  .update summary::-webkit-details-marker { display:none; }
+  .update summary time { color:var(--muted); font-size:.84rem; font-weight:500; white-space:nowrap; }
+  .update summary::after { content:""; position:absolute; right:16px; top:50%; width:8px; height:8px; margin-top:-6px; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:rotate(45deg); transition:transform .2s ease-out; }
+  .update[open] summary::after { margin-top:-2px; transform:rotate(-135deg); }
+  .update[open] summary { border-bottom:1px solid var(--line); border-radius:11px 11px 0 0; }
+  .update ul { display:grid; gap:10px; margin:0; padding:12px 14px 14px; list-style:none; }
+  .update li { display:grid; gap:4px; justify-items:start; }
+  .kind { padding:1px 9px; border-radius:999px; font-size:.78rem; font-weight:700; }
+  .kind[data-kind="new"] { background:var(--mark); color:var(--ink); }
+  .kind[data-kind="better"] { background:var(--secondary); color:var(--primary-hover); }
+  .kind[data-kind="fix"] { background:var(--error-bg); color:var(--error-border); }
+  @keyframes update-in { from { opacity:0; transform:translateY(-4px); } }
+  /* Memo: the button turns into the note panel in place.
+     After "Morphing Popover" by Julien Thibeaut (motion-primitives) on 21st.dev (MIT), rebuilt without a framework. */
+  .memo { position:fixed; right:max(16px, env(safe-area-inset-right)); bottom:max(18px, env(safe-area-inset-bottom)); z-index:7; }
+  .memo-trigger { display:inline-flex; align-items:center; gap:7px; padding-inline:16px; border-radius:999px; box-shadow:0 6px 16px var(--job-shadow); }
+  .memo-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); }
+  .memo-panel { display:grid; gap:9px; width:min(340px, calc(100vw - 32px)); padding:14px; border:1px solid var(--control-line); border-radius:16px; background:var(--surface); box-shadow:0 14px 36px var(--job-shadow); transform-origin:bottom right; }
+  .memo-head, .memo-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .memo-head h2 { font-size:1.05rem; letter-spacing:-.02em; }
+  .memo-panel textarea { min-height:150px; max-height:46vh; }
+  @keyframes memo-in { from { opacity:0; transform:scale(.4); border-radius:22px; } }
+  @media(prefers-reduced-motion:no-preference) {
+    .update[open] ul { animation:update-in .2s ease-out; }
+    .memo-panel { animation:memo-in .22s cubic-bezier(0,0,.2,1); }
+  }
   .mission-line { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:start; padding:11px 0; border-top:1px solid var(--line); }
   .mission-line input { margin-top:.2em; }
   .mission-line label { cursor:pointer; }
@@ -296,7 +339,7 @@
   .metric meter::-webkit-meter-bar { height:6px; border:0; background:var(--line); border-radius:6px; }
   .metric meter::-webkit-meter-optimum-value { background:var(--primary); border-radius:6px; }
   .metric meter::-moz-meter-bar { background:var(--primary); }
-  #copyStatus[data-toast] { position:fixed; bottom:18px; inset-inline-end:max(16px, calc((100% - 954px) / 2)); z-index:8; max-width:calc(100% - 32px); background:var(--job-surface); color:var(--job-ink); padding:11px 15px; border:1px solid var(--job-line); border-radius:10px; box-shadow:0 8px 18px var(--job-shadow); }
+  #copyStatus[data-toast] { position:fixed; bottom:76px; inset-inline-end:max(16px, calc((100% - 954px) / 2)); z-index:8; max-width:calc(100% - 32px); background:var(--job-surface); color:var(--job-ink); padding:11px 15px; border:1px solid var(--job-line); border-radius:10px; box-shadow:0 8px 18px var(--job-shadow); }
   #copyStatus[data-toast]::before { content:"✓"; color:var(--job-accent); margin-inline-end:8px; }
   .mission-note { margin-block:12px; }
   .mission-link { color:var(--primary); }
@@ -323,6 +366,11 @@
     .turn-content { grid-row:2; grid-column:1/-1; }
     .drop[data-attached] { grid-template-columns:auto minmax(0,1fr); }
     .drop[data-attached] .file-button { grid-column:2; }
+    .update-more span { display:none; }
+    main { padding-bottom:84px; }
+    /* Keeps the memo button clear of the recording bar and the sticky draft buttons. */
+    body:has(#recordFloat:not([inert])) .memo { bottom:86px; }
+    main[data-view="2"] ~ .memo { bottom:112px; }
   }
 </style>
 </head>
@@ -339,6 +387,11 @@
 </header>
 <main id="main" tabindex="-1" data-view="1">
   <div class="intro">
+    <button id="updatesOpen" class="update-pill" type="button" aria-haspopup="dialog">
+      <span class="update-tag">새 소식</span>
+      <span>도구학습 미션·메모 추가</span>
+      <span class="update-more"><span>내역 보기 </span><i aria-hidden="true">→</i></span>
+    </button>
     <h1>동료평가 리뷰 초안 쓰기</h1>
     <p>평가 대화를 녹음하면 리뷰 초안을 만들어 드려요. 확인하고 고쳐서 코디세이 평가란에 붙여 넣으세요.</p>
   </div>
@@ -381,7 +434,6 @@
       <label for="missionSelect">평가할 미션</label>
       <select id="missionSelect" aria-describedby="missionPickNote">
         <option value="">미션 선택 안 함</option>
-        <optgroup id="missionGroup" label="심화학습"></optgroup>
         <option value="custom">다른 미션 직접 입력</option>
       </select>
       <small id="missionPickNote">고른 미션의 체크리스트로 대화에서 다룬 항목을 찾아 리뷰 초안에 넣어요. 나중에 바꿔도 돼요.</small>
@@ -536,8 +588,68 @@
       <div id="conceptFlags"></div>
     </div>
   </section>
-  <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
+  <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 지울 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-20-3">
+  <div class="updates-head">
+    <h2 id="updatesHeading">업데이트 내역</h2>
+    <button id="updatesClose" type="button">닫기</button>
+  </div>
+  <div class="updates-list">
+    <details class="update" name="updates" open>
+      <summary><span>도구학습 미션, 업데이트 내역, 메모</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="new">새 기능</span>도구학습 미션 15개(B1-1~B7-2)를 고를 수 있어요.</li>
+        <li><span class="kind" data-kind="better">개선</span>미션 이름을 Cody Log와 똑같이 맞췄어요.</li>
+        <li><span class="kind" data-kind="new">새 기능</span>화면 위에서 업데이트 내역을 볼 수 있어요.</li>
+        <li><span class="kind" data-kind="new">새 기능</span>어느 단계에서든 메모를 남길 수 있어요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
+      <summary><span>미션 먼저 고르기, 전사 뒤 바로 초안</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="new">새 기능</span>첫 화면에서 평가할 미션을 골라요.</li>
+        <li><span class="kind" data-kind="new">새 기능</span>전사가 끝나면 화자를 추정해 리뷰 초안까지 바로 만들어요.</li>
+        <li><span class="kind" data-kind="better">개선</span>추정한 화자는 ‘추정’으로 표시하고, 확인하거나 확정할 수 있어요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
+      <summary><span>화면 다듬기와 확장 아이콘</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="better">개선</span>휴대폰에서 버튼 이름이 두 줄로 넘어가지 않아요.</li>
+        <li><span class="kind" data-kind="better">개선</span>글자를 키워도, 키보드나 화면 낭독기로도 쓰기 쉽게 다듬었어요.</li>
+        <li><span class="kind" data-kind="fix">수정</span>확장에서 녹음 시작을 연달아 눌러도 녹음 창이 하나만 열려요.</li>
+        <li><span class="kind" data-kind="new">새 기능</span>확장에 아이콘이 생겼어요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
+      <summary><span>두 사람의 초안을 함께</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="new">새 기능</span>평가자와 평가받는 사람의 리뷰 초안을 한 번에 만들어요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
+      <summary><span>첫 공개</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="new">새 기능</span>녹음을 전사해 리뷰 초안을 만드는 웹 앱과 녹음 확장을 공개했어요.</li>
+      </ul>
+    </details>
+  </div>
+</dialog>
+<div class="memo">
+  <button id="memoOpen" class="memo-trigger" type="button" aria-expanded="false" aria-controls="memoPanel">메모<span id="memoDot" class="memo-dot" role="img" aria-label="작성한 메모 있음" hidden></span></button>
+  <section id="memoPanel" class="memo-panel" role="dialog" aria-labelledby="memoHeading" hidden>
+    <div class="memo-head">
+      <h2 id="memoHeading">메모</h2>
+      <button id="memoClose" type="button">닫기</button>
+    </div>
+    <textarea id="memoText" rows="6" aria-labelledby="memoHeading" aria-describedby="memoNote" placeholder="대화 중에 떠오른 것, 리뷰에 넣을 것을 적어 두세요."></textarea>
+    <div class="memo-foot">
+      <small id="memoNote" role="status">이 브라우저에만 저장돼요.</small>
+      <button id="memoClear" type="button">지우기</button>
+    </div>
+  </section>
+</div>
 <div id="recordFloat" class="record-float" role="group" aria-label="녹음 상태" inert>
   <span class="record-dot" aria-hidden="true"></span>
   <strong id="recordFloatLabel">녹음 중</strong>
@@ -727,10 +839,140 @@ const sample = [
   ["presenter", "그 부분은 아직 확인하지 못했어요. 두 요청이 동시에 들어오면 둘 다 저장 전 검사를 통과할 가능성이 있어서 별도 테스트를 추가하려고 합니다."]
 ];
 
-// Checklist items follow the mission checklists on Cody Log (cody-log.com). The search words beside each
+// Mission names and checklist items follow Cody Log (cody-log.com). The search words beside each
 // item find the utterances that touch it; they are a hint for the reader, not a judgement.
 const missions = {
-  a11: { code: "A1-1", name: "EDA·RFM 분석", items: [
+  b11: { code: "B1-1", course: "웹 기초와 프론트엔드", name: "나를 소개하는 웹페이지 처음부터 만들기", items: [
+    ["프로젝트 기본 구성 (css/js/images 폴더 분리, VS Code + Live Server)", /폴더 구조|폴더 분리|디렉터리|디렉토리|Live Server|라이브 서버|VS ?Code/iu],
+    ["HTML 시맨틱 마크업 (header/nav/main/section/article/footer, 6개 섹션, alt·label)", /시맨틱|semantic|마크업|\b(?:header|nav|section|article|footer)\b|\balt\b|대체 텍스트/iu],
+    ["CSS 스타일링 (CSS 변수, 다크모드 변수, flex/grid, 반응형 768px·1024px)", /CSS 변수|커스텀 속성|flex|플렉스|grid|그리드|반응형|미디어 쿼리|브레이크포인트/iu],
+    ["JavaScript DOM & 이벤트 기초 (const/let, addEventListener, querySelector)", /\bDOM\b|addEventListener|querySelector|이벤트 리스너|\bconst\b|\blet\b/iu],
+    ["인터랙션 6종 (햄버거메뉴·부드러운스크롤·스크롤탑버튼·네비변경·다크모드·스크롤애니메이션)", /햄버거|부드러운 ?스크롤|스크롤 ?탑|맨 위로|다크 ?모드|스크롤 ?애니메이션|인터랙션|IntersectionObserver/iu],
+    ["폼 UX (필수값 검증, 이메일 형식 검증, 에러 메시지 표시)", /폼 (?:검증|제출|입력)|입력 폼|문의 폼|유효성|필수값|필수 입력|이메일 형식|에러 메시지|오류 메시지/u],
+    ["ES6+ 문법 & 배열 메서드 (화살표함수, 템플릿리터럴, 구조분해할당, map/filter/forEach)", /화살표 ?함수|템플릿 ?리터럴|구조 ?분해|\bES6\b|\bmap\b|\bfilter\b|forEach|배열 메서드/iu],
+    ["비동기 처리 & GitHub API 연동 (fetch+async/await, 로딩·성공·에러·빈 상태)", /비동기|\bfetch\b|async|await|GitHub API|깃허브 API|로딩 상태|빈 상태/iu],
+    ["상태 관리 패턴 (이벤트→상태→렌더링 흐름 3곳 이상)", /상태 관리|상태를? (?:바꾸|변경|갱신)|렌더링|다시 그리/u],
+    ["GitHub Pages 배포 (배포 URL에서 전체 기능 정상 동작)", /GitHub Pages|깃허브 페이지|배포/iu]
+  ] },
+  b12: { code: "B1-2", course: "웹 기초와 프론트엔드", name: "버튼 누르면 화면이 스르륵 바뀌는 요즘 웹사이트 만들기", items: [
+    ["프로젝트 기본 구성 (React, pages/components/hooks 폴더 분리)", /폴더 구조|폴더 분리|디렉터리|디렉토리|\bVite\b|프로젝트 구성|\bpages\b|\bcomponents\b/iu],
+    ["라우팅 (최소 5개 라우트, 목록/상세, Not Found)", /라우팅|라우트|라우터|router|Not Found|\b404\b|상세 페이지/iu],
+    ["컴포넌트 설계 (최소 8개 재사용 컴포넌트, prop 기반)", /컴포넌트|\bprops?\b|프롭|재사용/iu],
+    ["상태 관리 (폼 입력, 목록/상세, 로딩/에러, 커스텀 훅 1개 이상)", /상태 관리|useState|useEffect|useReducer|커스텀 훅|훅을|훅으로/u],
+    ["CRUD (Supabase/Firebase 원격 데이터 기준)", /\bCRUD\b|Supabase|수파베이스|Firebase|파이어베이스|원격 데이터/iu],
+    ["폼 UX (필수값 검증, 에러표시, 제출중 상태)", /폼 (?:검증|제출|입력)|입력 폼|유효성|필수값|필수 입력|제출 중|에러 표시|에러 메시지|오류 메시지/u],
+    ["React 이벤트 & 렌더링 (상태변경→렌더링 3곳 이상)", /렌더링|리렌더|이벤트 핸들러|onClick|onChange|onSubmit/iu],
+    ["배포 (Vercel/Netlify, 전체 흐름 정상 동작)", /배포|Vercel|버셀|Netlify|네틀리파이/iu]
+  ] },
+  b21: { code: "B2-1", course: "Python과 Git 심화", name: "나만의 용돈 기입장 프로그램 만들기", items: [
+    ["거래 추가 (add)", /거래.{0,8}추가|\badd\b|금액 입력|수입.{0,6}지출/iu],
+    ["거래 목록 (list)", /거래 목록|목록 (?:조회|출력)|\blist\b|내역 조회/iu],
+    ["거래 검색 (search)", /검색|\bsearch\b|키워드|기간 조회/iu],
+    ["월별 요약 (summary)", /월별|요약|\bsummary\b|합계|총 ?지출|총 ?수입/iu],
+    ["예산 설정/조회 (budget)", /예산|\bbudget\b|한도/iu],
+    ["카테고리 관리 (category)", /카테고리|\bcategory\b/iu],
+    ["거래 수정 (update)", /거래.{0,8}수정|\bupdate\b|수정 명령/iu],
+    ["거래 삭제 (delete)", /거래.{0,8}삭제|\bdelete\b|삭제 (?:명령|확인)/iu],
+    ["가져오기/내보내기 (import/export)", /가져오기|내보내기|\bexport\b|\bCSV\b/iu],
+    ["데이터 저장 구조 & 모듈화", /저장 구조|모듈화|모듈로|파일 분리|\bJSON\b|함수로 (?:나누|분리)|argparse/iu]
+  ] },
+  b22: { code: "B2-2", course: "Python과 Git 심화", name: "친구 3~5명과 함께 프로그램 만드는 법 연습하기", items: [
+    ["팀 저장소 생성 + Branch Protection Rule 설정", /branch protection|브랜치 보호|보호 규칙|팀 저장소|직접 푸시/iu],
+    ["GitHub Flow 브랜치 전략 적용 + 문서화 (선택 이유 3줄 이내)", /GitHub Flow|깃허브 플로우|브랜치 전략|feature 브랜치|기능 브랜치|Git ?Flow/iu],
+    ["커밋 메시지 컨벤션 문서화 (feat/fix/docs 등, 의미없는 메시지 금지)", /커밋 메시지|컨벤션|\bfeat\b|\bfix\b|\bdocs\b/iu],
+    ["충돌 해결 기록 최소 2회 (비자명 충돌 1회 포함) — conflict-resolution.md", /충돌|컨플릭트|conflict/iu],
+    ["Git 트러블슈팅 4종 전체 수행 (amend / reset --soft / revert / stash)", /amend|어멘드|\breset\b|리셋|revert|리버트|stash|스태시|트러블 ?슈팅/iu],
+    ["협업 가이드 문서(CONTRIBUTING.md) 작성", /CONTRIBUTING|협업 가이드|기여 가이드/iu],
+    ["간단한 결과물 택1 완료 + 팀원별 기여 커밋 1건 이상", /결과물|기여 커밋|팀원별|각자 커밋/u],
+    ["PR 생성·병합 최소 2개", /\bPR\b|풀 ?리퀘스트|pull request|병합|머지/iu],
+    ["코드 리뷰 작성 최소 2개 (본인 PR 제외, 실질 코멘트 포함)", /코드 리뷰|리뷰 코멘트|리뷰를? (?:남기|작성|달)|approve|어프루브/iu],
+    ["리뷰 반영 경험 1회 이상 (커밋·수정·답글로 증빙)", /리뷰.{0,10}반영|피드백.{0,10}반영|답글|수정 요청/u]
+  ] },
+  b31: { code: "B3-1", course: "클라우드와 AI API", name: "내가 만든 웹사이트를 인터넷에 올려 누구나 쓰게 하기", items: [
+    ["네트워크 구성 (VPC, Public Subnet, IGW, 라우팅)", /\bVPC\b|서브넷|subnet|\bIGW\b|인터넷 게이트웨이|라우팅 테이블|\bCIDR\b/iu],
+    ["컴퓨트 및 웹서버 배포 (EC2, Nginx)", /\bEC2\b|인스턴스|nginx|엔진엑스|웹 ?서버/iu],
+    ["접근 제어 (보안 그룹)", /보안 그룹|security group|인바운드|아웃바운드|포트.{0,8}(?:열|허용|제한)|\bSSH\b/iu],
+    ["권한(IAM) 최소권한", /\bIAM\b|최소 ?권한|권한 정책|루트 계정|액세스 키/iu],
+    ["외부 접속 검증 (택1)", /외부 접속|외부에서 접속|퍼블릭 IP|공인 IP|\bcurl\b|브라우저로 접속|도메인/iu],
+    ["운영 안정성 (리소스 정리, 과금 방지)", /리소스 정리|과금|요금|비용|인스턴스.{0,8}(?:삭제|종료|중지)|프리 ?티어/u]
+  ] },
+  b32: { code: "B3-2", course: "클라우드와 AI API", name: "내가 고친 코드 설명을 AI가 대신 써주는 도우미 만들기", items: [
+    ["Git 변경 사항 수집 (git status / diff)", /git status|git diff|\bdiff\b|변경 사항|스테이징|staged|subprocess/iu],
+    ["AI API 연동", /AI API|API ?키|API 호출|\bLLM\b|Gemini|제미나이|OpenAI|환경 변수/iu],
+    ["커밋 메시지 자동 생성", /커밋 메시지|컨벤셔널|conventional/iu],
+    ["PR 제목/본문 자동 생성", /\bPR\b|풀 ?리퀘스트|pull request/iu],
+    ["출력 형식 검증 및 다듬기", /출력 형식|형식 검증|후처리|파싱|프롬프트|재시도/u],
+    ["리포지토리 및 문서화", /리포지토리|저장소|README|리드미|문서화|\.env|gitignore/iu]
+  ] },
+  b41: { code: "B4-1", course: "Linux와 OS", name: "컴퓨터가 알아서 자기 상태를 점검하게 만들기", items: [
+    ["기본 보안 및 네트워크 설정", /\bSSH\b|방화벽|\bUFW\b|firewalld|포트 변경|루트 로그인|root 로그인/iu],
+    ["계정/그룹/권한 체계", /계정|그룹|권한|chmod|chown|useradd|\bsudo\b/iu],
+    ["애플리케이션 실행 환경 구성", /실행 환경|환경 변수|디렉터리 구조|디렉토리 구조|서비스 등록|systemd|로그 디렉/iu],
+    ["monitor.sh 관제 자동화 스크립트", /monitor\.sh|모니터 스크립트|관제|셸 스크립트|쉘 스크립트|CPU 사용률|메모리 사용률|디스크 사용/iu],
+    ["자동 실행 (cron)", /\bcron\b|크론|crontab|주기적으로 실행|자동 실행/iu]
+  ] },
+  b42: { code: "B4-2", course: "Linux와 OS", name: "컴퓨터가 갑자기 느려지거나 멈췄을 때 원인 찾아 고치기", items: [
+    ["사전 준비 (agent-leak-app 실행 조건)", /agent-?leak|사전 준비|실행 조건|\bulimit\b|cgroup/iu],
+    ["메모리 누수(OOM) 원인 규명 및 리포팅", /메모리 누수|\bOOM\b|메모리 릭|\bRSS\b|oom-?killer|메모리 사용량/iu],
+    ["CPU 과점유 분석 및 리포팅", /CPU 과점유|CPU 사용률|CPU 점유|\btop\b|\bhtop\b|무한 루프|\bstrace\b|\bperf\b/iu],
+    ["교착상태(Deadlock) 진단 및 리포팅", /교착|데드락|deadlock|락 경쟁|뮤텍스|스레드 덤프/iu],
+    ["장애 리포트 3건 작성 (GitHub Issue 형식)", /장애 리포트|장애 보고|이슈 형식|GitHub Issue|깃허브 이슈|재현 절차|재발 방지/iu]
+  ] },
+  b51: { code: "B5-1", course: "자료구조와 알고리즘", name: "정보를 엄청 빠르게 찾아주는 작은 저장소 만들기", items: [
+    ["기본 자료구조 직접 구현 (내장 컬렉션 대체 금지)", /해시 테이블|해시 함수|체이닝|연결 리스트|직접 구현|버킷|리해싱|로드 팩터/u],
+    ["String 명령어 6개 (SET/GET/DEL/EXISTS/DBSIZE/KEYS)", /\bSET\b|\bGET\b|\bDEL\b|\bEXISTS\b|\bDBSIZE\b|\bKEYS\b|명령어/u],
+    ["메모리 관리 (CONFIG SET maxmemory, INFO memory)", /maxmemory|메모리 관리|메모리 한도|\bLRU\b|축출|eviction|INFO memory/iu],
+    ["TTL 관리 (EXPIRE, TTL) — 힙 기반", /\bTTL\b|EXPIRE|만료|힙|\bheap\b|우선순위 큐/iu],
+    ["CLI 인터페이스 & 에러 처리 표준", /\bCLI\b|\bREPL\b|에러 처리|오류 처리|에러 메시지|잘못된 명령/iu]
+  ] },
+  b52: { code: "B5-2", course: "자료구조와 알고리즘", name: "파일이 언제 어떻게 바뀌었는지 기록하는 작은 프로그램 만들기", items: [
+    ["저장소 및 브랜치 관리 (INIT/BRANCH/SWITCH/COMMIT)", /\bINIT\b|\bBRANCH\b|\bSWITCH\b|\bCOMMIT\b|브랜치|저장소 초기화/u],
+    ["커밋 그래프 (DAG, 해시 유일성)", /\bDAG\b|커밋 그래프|비순환|부모 커밋|해시 (?:충돌|유일)|노드|간선/u],
+    ["커밋 로그 및 탐색 (LOG/PATH/ANCESTORS)", /\bLOG\b|\bPATH\b|\bANCESTORS\b|조상|경로 탐색|\bBFS\b|\bDFS\b|커밋 로그/u],
+    ["검색 및 정렬 (역색인, 직접 구현 정렬)", /역색인|inverted index|정렬|시간 복잡도/iu],
+    ["CLI 인터페이스(REPL) & 공통 문법", /\bCLI\b|\bREPL\b|명령 문법|공통 문법|파서|파싱/iu]
+  ] },
+  b61: { code: "B6-1", course: "데이터베이스와 백엔드", name: "정보를 깔끔하게 정리하는 디지털 서랍장 만들기", items: [
+    ["도메인 데이터베이스 설계 (최소 4테이블, 1:N 관계 2개 이상)", /테이블 설계|\bERD\b|일대다|1:N|1 대 다|도메인|정규화/u],
+    ["스키마 생성 스크립트 (PK/FK/제약조건)", /스키마|CREATE TABLE|기본 ?키|외래 ?키|\bPK\b|\bFK\b|제약 ?조건|NOT NULL|UNIQUE/iu],
+    ["샘플 데이터 입력 (테이블당 10행 이상)", /샘플 데이터|더미 데이터|\bINSERT\b|시드 데이터/iu],
+    ["핵심 쿼리 15개 + 실행결과", /쿼리|\bSELECT\b|\bJOIN\b|조인|GROUP BY|서브 ?쿼리|집계/iu]
+  ] },
+  b62: { code: "B6-2", course: "데이터베이스와 백엔드", name: "글을 쓰고·보고·고치고·지울 수 있는 게시판형 웹 서비스 만들기", items: [
+    ["서버 실행 환경", /uvicorn|유비콘|가상 ?환경|\bvenv\b|requirements|서버 실행|FastAPI/iu],
+    ["프로젝트 구조 (레이어 분리)", /레이어|계층 분리|라우터|서비스 계층|리포지토리 계층|repository|프로젝트 구조/iu],
+    ["홈 화면 & SSR 렌더링", /\bSSR\b|서버 ?사이드|Jinja|진자|템플릿|홈 화면/iu],
+    ["단일 도메인 CRUD 화면 흐름", /\bCRUD\b|목록.{0,10}상세|작성.{0,10}수정.{0,10}삭제|게시글|화면 흐름/iu],
+    ["폼 기반 입력/수정 & PRG 패턴", /\bPRG\b|리다이렉트|redirect|폼 (?:제출|입력)|\bPOST\b|새로 ?고침/iu],
+    ["SQLite + SQLAlchemy 저장", /SQLite|SQLAlchemy|\bORM\b|DB 세션|모델 클래스/iu]
+  ] },
+  b63: { code: "B6-3", course: "데이터베이스와 백엔드", name: "로그인이 되고 회원끼리 연결되는 웹 서비스 만들기", items: [
+    ["FastAPI 기반 사용자 인증 (로그인/로그아웃)", /로그인|로그아웃|인증|비밀번호 해시|bcrypt|쿠키|\bJWT\b|토큰/iu],
+    ["접근 제어(인가)", /인가|접근 제어|권한|본인만|작성자만|\b403\b|로그인하지 않은/u],
+    ["인증 상태에 따른 UI 변화", /인증 상태|로그인 (?:상태|여부)|로그인하면|메뉴가? (?:바뀌|달라)|버튼이? (?:보이|숨)/u],
+    ["도메인 모델 및 연관관계 (최소 3모델, 1:N 2개 이상)", /도메인 모델|연관 ?관계|일대다|1:N|외래 ?키|relationship/iu],
+    ["상태 변경 중심 핵심 비즈니스 기능", /상태 변경|상태 전이|비즈니스 (?:기능|로직|규칙)|핵심 기능/u],
+    ["데이터 저장 & 화면 흐름 통합", /화면 흐름|통합|SQLAlchemy|SQLite|트랜잭션|롤백/iu]
+  ] },
+  b71: { code: "B7-1", course: "Term Project", name: "웹 기반 AI 챗봇 서비스 개발 프로젝트", items: [
+    ["웹 UI (질문 입력 인터페이스)", /웹 UI|질문 입력|입력 창|채팅 화면|채팅 UI|프론트/iu],
+    ["사용자 인증 및 접근 제어", /로그인|인증|접근 제어|권한|\bJWT\b|토큰/iu],
+    ["AI 챗봇 처리 (FastAPI 백엔드)", /챗봇|FastAPI|\bLLM\b|AI API|프롬프트|응답 생성|스트리밍/iu],
+    ["대화 로그 저장 및 조회/추적", /대화 로그|대화 기록|대화 내역|히스토리|로그 조회|추적/u],
+    ["운영 및 유지보수 (로그/예외/입력 검증)", /예외 처리|입력 검증|로깅|에러 로그|서버 로그|유지 ?보수/u],
+    ["배포 및 접근성", /배포|외부에서 접속|도메인|\bEC2\b|HTTPS|퍼블릭 IP/iu],
+    ["협업 및 형상관리", /협업|형상 ?관리|브랜치|\bPR\b|코드 리뷰|이슈|커밋 컨벤션/iu]
+  ] },
+  b72: { code: "B7-2", course: "Term Project", name: "웹 기반 AI 챗봇 서비스 고도화 프로젝트", items: [
+    ["사용자 인증", /회원 ?가입|로그인|로그아웃|인증|비밀번호|\bJWT\b|토큰/iu],
+    ["사용자별 AI 챗봇 (Project A 기반 확장)", /사용자별|챗봇|대화 기록|대화 내역|\bLLM\b|프롬프트/iu],
+    ["게시판 CRUD", /게시판|게시글|\bCRUD\b|댓글/iu],
+    ["RESTful API 설계", /RESTful|\bREST\b|엔드포인트|HTTP 메서드|상태 코드|Swagger|API 설계/iu],
+    ["클라우드 배포", /클라우드|배포|\bAWS\b|\bEC2\b|\bRDS\b|도커|docker|nginx/iu],
+    ["인프라 및 협업", /인프라|협업|\bCI\b|GitHub Actions|브랜치|\bPR\b|코드 리뷰/iu],
+    ["기술 문서", /기술 문서|README|리드미|아키텍처|\bERD\b|API 문서|문서화/iu]
+  ] },
+  a11: { code: "A1-1", course: "데이터 분석과 통계", name: "쇼핑몰에서 누가 자주 오고 많이 사는지 분석해서 단골 찾기", items: [
     ["데이터 로드 및 기본 탐색", /데이터 로드|불러오|read_csv|기본 탐색|\bEDA\b|describe|컬럼|데이터 타입/iu],
     ["분석 파이프라인 모듈화 (OOP)", /파이프라인|pipeline|클래스|class|객체지향|\bOOP\b|모듈화|메서드/iu],
     ["멀티 모달 데이터 피처 엔지니어링", /멀티 ?모달|피처 엔지니어링|이미지 피처|벡터화|NumPy|넘파이/iu],
@@ -740,14 +982,14 @@ const missions = {
     ["RFM 기반 고객 세분화", /\bRFM\b|세분화|세그먼트|최근성|구매 빈도|구매 금액|단골/iu],
     ["비즈니스 인사이트 3요소", /인사이트|시사점|근거 수치|비즈니스/u]
   ] },
-  a21: { code: "A2-1", name: "AI 수학 기초", items: [
+  a21: { code: "A2-1", course: "AI 수학 기초", name: "AI가 어떻게 학습하는지 수학으로 직접 풀어보기", items: [
     ["선형대수: 행렬 변환과 분해", /행렬|선형대수|고유값|고윳값|고유벡터|\bSVD\b|특이값|특잇값/iu],
     ["미적분: Gradient 시각화", /편미분|미분|그래디언트|그레이디언트|gradient|기울기/iu],
     ["역전파: 연쇄 법칙 수식 유도", /역전파|연쇄 법칙|체인 룰|chain rule|backprop/iu],
     ["최적화: 경사하강법 시각화", /경사 ?하강|학습률|러닝 레이트|learning rate|\bSGD\b|수렴/iu],
     ["확률/통계: 손실 함수의 수학적 기반", /손실 함수|크로스 엔트로피|교차 엔트로피|\bMSE\b|가능도|우도|확률 분포/iu]
   ] },
-  a31: { code: "A3-1", name: "문서 스캐너", conceptScope: "Canny, 투시 변환, 적응형 이진화", items: [
+  a31: { code: "A3-1", course: "컴퓨터 비전", name: "휴대폰으로 찍은 종이를 똑바르게 펴서 스캔하게 만들기", conceptScope: "Canny, 투시 변환, 적응형 이진화", items: [
     ["데이터 수집", /촬영|스마트폰|조명|배경 복잡도/u],
     ["이미지 탐색적 분석(EDA)", /히스토그램|밝기 분포|픽셀 분포|\bEDA\b/iu],
     ["이미지 전처리 및 엣지 검출", /전처리|캐니|엣지|에지|canny|블러/iu],
@@ -758,7 +1000,7 @@ const missions = {
     ["웹캠 보드 (선택)", /웹캠|webcam|실시간 영상|카메라 영상/iu],
     ["문서 스캐너와 분석 보고서", /보고서|중간 결과|단계별|스캐너/u]
   ] },
-  a32: { code: "A3-2", name: "객체 추적", items: [
+  a32: { code: "A3-2", course: "컴퓨터 비전", name: "영상 속 움직이는 사람·물건을 따라가며 표시해주기", items: [
     ["영상 입출력 및 제어", /영상 입출력|비디오|프레임|VideoCapture|\bFPS\b|일시 ?정지|재생 속도/iu],
     ["배경 차분(Background Subtraction)", /배경 차분|배경 제거|background subtract|\bMOG2?\b|\bKNN\b|전경 마스크/iu],
     ["객체 감지", /객체 감지|객체 검출|바운딩 박스|bounding box|컨투어|윤곽선|최소 면적/iu],
@@ -766,43 +1008,43 @@ const missions = {
     ["특징점 매칭", /특징점|\bORB\b|\bSIFT\b|매칭|디스크립터|descriptor|keypoint/iu],
     ["정량적 성능 측정", /성능 측정|처리 속도|\bFPS\b|\bIoU\b|정확도|오탐/iu]
   ] },
-  a41: { code: "A4-1", name: "TF-IDF 검색", items: [
+  a41: { code: "A4-1", course: "자연어 처리", name: "원하는 내용이 들어있는 문서를 똑똑하게 찾아주는 검색기 만들기", items: [
     ["데이터 준비 및 전처리", /전처리|토큰화|토크나이|불용어|형태소|코퍼스|말뭉치/u],
     ["TF-IDF 직접 구현", /TF-?IDF|단어 빈도|역문서 빈도|문서 빈도|\bIDF\b|\bTF\b/iu],
     ["문서 검색 시스템", /검색|코사인 유사도|유사도|랭킹|쿼리|질의/u],
     ["문서 분류 실험", /문서 분류|분류기|나이브 베이즈|로지스틱|\bF1\b|혼동 행렬/iu]
   ] },
-  a42: { code: "A4-2", name: "정규식·감성 분석", items: [
+  a42: { code: "A4-2", course: "자연어 처리", name: "글 속에 숨은 정보와 기분(좋음/나쁨)을 자동으로 뽑아내기", items: [
     ["정규표현식 기반 정보 추출", /정규 ?표현식|정규식|regex|패턴|캡처 그룹|정보 추출/iu],
     ["감성 사전 및 감성 분석", /감성|긍정|부정|감정 사전|극성|polarity/iu],
     ["시스템 평가", /정확도|정밀도|재현율|\bF1\b|오분류|평가 지표|테스트 세트/iu]
   ] },
-  a51: { code: "A5-1", name: "지도학습", items: [
+  a51: { code: "A5-1", course: "머신러닝", name: "대출을 해줘도 될지 AI가 대신 판단해주는 시스템 만들기", items: [
     ["데이터 생성 및 Git 환경 구성", /데이터 생성|합성 데이터|깃|\bGit\b|브랜치|커밋|저장소/iu],
     ["규칙 기반 베이스라인 구현", /규칙 기반|베이스라인|baseline|조건문|룰 기반/iu],
     ["데이터 파이프라인", /파이프라인|pipeline|스케일링|인코딩|결측|train.?test|데이터 분할/iu],
     ["모델링 및 성능 최적화", /모델링|하이퍼파라미터|튜닝|교차 검증|그리드 서치|랜덤 포레스트|로지스틱|\bAUC\b|과적합/iu]
   ] },
-  a52: { code: "A5-2", name: "XAI·군집화", items: [
+  a52: { code: "A5-2", course: "머신러닝", name: "AI가 왜 그런 결정을 했는지 이유를 사람에게 설명해주게 하기", items: [
     ["데이터 준비", /데이터 준비|데이터셋|전처리|결측|스케일링/u],
     ["고객 군집화(Clustering)", /군집|클러스터|k-?means|실루엣|엘보|\bDBSCAN\b/iu],
     ["모델 해석(XAI)", /\bXAI\b|\bSHAP\b|\bLIME\b|설명 가능|특성 중요도|피처 중요도|모델 해석/iu],
     ["인사이트 리포트", /인사이트|리포트|보고서|시사점/u]
   ] },
-  a61: { code: "A6-1", name: "자동 미분", items: [
+  a61: { code: "A6-1", course: "딥러닝", name: "AI의 속 엔진(두뇌)을 내 손으로 직접 만들어보기", items: [
     ["텐서 및 자동 미분 엔진", /텐서|tensor|자동 미분|autograd|계산 그래프|backward/iu],
     ["무결성 검증 시스템(Gradient Checking)", /그래디언트 체크|그레이디언트 체크|gradient check|수치 미분|유한 차분|무결성/iu],
     ["레이어 및 초기화 전략", /레이어|계층|초기화|Xavier|자비에|활성화 함수|\bReLU\b/iu],
     ["학습 및 최적화", /옵티마이저|optimizer|\bSGD\b|\bAdam\b|학습률|에폭|epoch|학습 루프/iu]
   ] },
-  a62: { code: "A6-2", name: "성능 진단", items: [
+  a62: { code: "A6-2", course: "딥러닝", name: "AI가 어디서 자꾸 틀리는지 찾아내서 더 똑똑하게 만들기", items: [
     ["Few-shot 전이 학습 및 오차 분석", /few-?shot|퓨샷|전이 학습|파인 ?튜닝|fine-?tun|사전 학습/iu],
     ["시계열 예측 및 베이스라인 비교", /시계열|time series|베이스라인|baseline|이동 평균/iu],
     ["편향/분산(Bias/Variance) 진단", /편향|분산|bias|variance|과적합|과소적합|학습 곡선/iu],
     ["데이터 누수(Data Leakage) 방지", /누수|leakage|리키지|미래 정보|검증 세트/iu],
     ["오차 분석 태그 체계", /오차 분석|에러 분석|태그|실패 유형|error analysis/iu]
   ] },
-  a71: { code: "A7-1", name: "AI 서비스 프로젝트", items: [
+  a71: { code: "A7-1", course: "Term Project", name: "CV, NLP 자율 주제 프로젝트", items: [
     ["주제 선택", /주제|문제 정의|아이디어/u],
     ["팀 구성", /팀 구성|역할 분담|팀원|담당/u],
     ["서비스 기획서 작성", /기획서|요구 ?사항|사용자 시나리오|기능 정의/u],
@@ -827,8 +1069,17 @@ missions.a31.concepts = [
     explanation: "적응형 이진화는 각 픽셀 주변의 밝기를 바탕으로 위치에 따라 임계값을 계산해요."
   }
 ];
+// One group per course (B1, B2 … A7), as Cody Log files them, placed before "다른 미션 직접 입력".
+const missionGroups = new Map();
 for (const [key, mission] of Object.entries(missions)) {
-  $("missionGroup").append(new Option(`${mission.code} · ${mission.name}`, key));
+  const stage = mission.code.slice(0, 2);
+  if (!missionGroups.has(stage)) {
+    const group = document.createElement("optgroup");
+    group.label = `${stage} · ${mission.course}`;
+    $("missionSelect").insertBefore(group, $("missionSelect").querySelector('option[value="custom"]'));
+    missionGroups.set(stage, group);
+  }
+  missionGroups.get(stage).append(new Option(`${mission.code} · ${mission.name}`, key));
 }
 // Records saved before the checklist followed Cody Log name some A3-1 items differently.
 const renamedItems = {
@@ -1480,7 +1731,9 @@ function renderMission() {
       ? `${checks.size}/${items.length}개 직접 확인 · 관련 발언은 전사문에서 검색어로 찾습니다.`
       : key === "custom" ? "미션의 체크리스트를 붙여넣어 시작하세요." : "첫 화면에서 미션을 고르면 체크리스트가 나와요.";
   };
-  $("missionName").textContent = $("missionSelect").selectedOptions[0].textContent;
+  $("missionName").textContent = mission
+    ? `${mission.code} · ${mission.course} · ${mission.name}`
+    : $("missionSelect").selectedOptions[0].textContent;
   $("customMission").hidden = key !== "custom";
   $("missionSources").hidden = !builtIn;
   if (builtIn) {
@@ -2620,6 +2873,79 @@ $("promptBox").addEventListener("toggle", () => {
 $("historyToggle").checked = historyEnabled();
 updateControls();
 void renderHistory();
+
+// Update log: the "새 소식" tag stays until the newest entry has been opened once.
+const updatesKey = "peer-review-updates-seen";
+const latestUpdate = $("updatesDialog").dataset.latest;
+try {
+  if (localStorage.getItem(updatesKey) === latestUpdate) $("updatesOpen").dataset.seen = "";
+} catch {
+  // Without storage the tag simply shows on every visit.
+}
+$("updatesOpen").addEventListener("click", () => {
+  $("updatesDialog").showModal();
+  $("updatesOpen").dataset.seen = "";
+  try {
+    localStorage.setItem(updatesKey, latestUpdate);
+  } catch {
+    // Seen only for this visit.
+  }
+});
+$("updatesClose").addEventListener("click", () => $("updatesDialog").close());
+$("updatesDialog").addEventListener("click", event => {
+  if (event.target === event.currentTarget) event.currentTarget.close();
+});
+
+// Memo: one note kept in this browser, reachable from every step.
+const memoKey = "peer-review-memo";
+const memoNotes = { saved: "이 브라우저에만 저장돼요.", failed: "저장하지 못했어요. 이 탭을 닫으면 메모가 사라져요." };
+function readMemo() {
+  try {
+    return localStorage.getItem(memoKey) ?? "";
+  } catch {
+    return "";
+  }
+}
+function saveMemo() {
+  const text = $("memoText").value;
+  let saved = true;
+  try {
+    if (text) localStorage.setItem(memoKey, text);
+    else localStorage.removeItem(memoKey);
+  } catch {
+    saved = false;
+  }
+  $("memoNote").textContent = saved ? memoNotes.saved : memoNotes.failed;
+  $("memoDot").hidden = !text.trim();
+}
+function setMemoOpen(open) {
+  $("memoPanel").hidden = !open;
+  $("memoOpen").hidden = open;
+  $("memoOpen").setAttribute("aria-expanded", String(open));
+  (open ? $("memoText") : $("memoOpen")).focus();
+}
+$("memoText").value = readMemo();
+$("memoDot").hidden = !$("memoText").value.trim();
+$("memoOpen").addEventListener("click", () => setMemoOpen(true));
+$("memoClose").addEventListener("click", () => setMemoOpen(false));
+$("memoPanel").addEventListener("keydown", event => {
+  if (event.key !== "Escape" || event.isComposing) return;
+  event.stopPropagation();
+  setMemoOpen(false);
+});
+$("memoText").addEventListener("input", saveMemo);
+$("memoClear").addEventListener("click", () => {
+  if (!$("memoText").value || !window.confirm("메모를 지울까요? 되돌릴 수 없어요.")) return;
+  $("memoText").value = "";
+  saveMemo();
+  $("memoText").focus();
+});
+// Another tab of this app may have changed the memo.
+window.addEventListener("storage", event => {
+  if (event.key !== memoKey || document.activeElement === $("memoText")) return;
+  $("memoText").value = event.newValue ?? "";
+  $("memoDot").hidden = !$("memoText").value.trim();
+});
 </script>
 </body>
 </html>
