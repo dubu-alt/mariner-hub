@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>동료평가 녹음</title>
+  <link rel="stylesheet" href="recorder.css">
+  <script type="module" src="recorder.js"></script>
+</head>
+<body>
+  <main id="recorder" class="recorder" data-state="waiting">
+    <header>
+      <span class="dot" aria-hidden="true"></span>
+      <strong id="label" role="status">마이크 허용을 기다리고 있어요…</strong>
+      <span id="time">00:00</span>
+    </header>
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <p id="note">다른 탭을 봐도 녹음은 계속돼요. 이 창을 닫으면 녹음이 사라져요.</p>
+    <div class="actions">
+      <button id="stop" class="solid" type="button"><span class="stop-mark" aria-hidden="true"></span>끝내기</button>
+      <button id="resend" type="button" hidden>웹 앱으로 다시 보내기</button>
+      <a id="download" hidden>파일로 저장</a>
+      <button id="close" type="button" hidden>창 닫기</button>
+    </div>
+  </main>
+</body>
+</html>

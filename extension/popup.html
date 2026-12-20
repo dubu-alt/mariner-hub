@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>동료평가 녹음</title>
+  <link rel="stylesheet" href="recorder.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <main class="popup">
+    <h1>동료평가 녹음</h1>
+    <section id="idle" hidden>
+      <div class="stack">
+        <p>녹음이 끝나면 열려 있는 Mariner Hub 웹 앱에 자동으로 들어가요.</p>
+        <label><input id="consent" type="checkbox">참가자 모두가 녹음과 전사에 동의했어요.</label>
+        <div class="row"><button id="start" class="solid" type="button" disabled><span class="start-mark" aria-hidden="true"></span>녹음 시작</button></div>
+      </div>
+    </section>
+    <section id="live" hidden>
+      <div class="stack">
+        <div id="liveBox" class="live" data-state="recording">
+          <span class="dot" aria-hidden="true"></span>
+          <strong id="liveLabel">녹음 중</strong>
+          <span id="liveTime"></span>
+        </div>
+        <div class="row">
+          <button id="stop" class="solid" type="button"><span class="stop-mark" aria-hidden="true"></span>끝내기</button>
+          <button id="show" type="button">녹음 창 보기</button>
+        </div>
+      </div>
+    </section>
+    <hr>
+    <button id="workspace" class="text-button" type="button">다음 대화 한 문장 열기</button>
+  </main>
+</body>
+</html>

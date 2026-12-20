@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "다음 대화 한 문장",
+  "version": "0.4.0",
+  "description": "동료평가 대화를 녹음해 Mariner Hub 웹 앱으로 보내고, 다음 통화에서 써볼 문장을 꺼내 써요.",
+  "minimum_chrome_version": "139",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "동료평가 녹음 · 다음 대화 한 문장", "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://dubu-alt.github.io/mariner-hub/*", "file:///*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
