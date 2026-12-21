@@ -502,7 +502,7 @@
   <div class="intro">
     <button id="updatesOpen" class="update-pill" type="button" aria-haspopup="dialog">
       <span class="update-tag">새 소식</span>
-      <span>전사가 더 빨라졌어요</span>
+      <span>되풀이된 전사를 정리해요</span>
       <span class="update-more"><span>내역 보기 </span><i aria-hidden="true">→</i></span>
     </button>
     <h1>동료평가 리뷰 초안 쓰기</h1>
@@ -732,13 +732,21 @@
   </section>
   <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 삭제할 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
-<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-5">
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-6">
   <div class="updates-head">
     <h2 id="updatesHeading">업데이트 내역</h2>
     <button id="updatesClose" type="button">닫기</button>
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>되풀이된 말 정리</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="fix">수정</span>전사 모델이 같은 말을 여러 번 되풀이해 적으면 한 번만 남겨요.</li>
+        <li><span class="kind" data-kind="better">개선</span>정리한 구간에는 표시가 붙어요. 빠진 말이 있을 수 있으니 원음을 들어 확인해 주세요.</li>
+        <li><span class="kind" data-kind="better">개선</span>정리한 구간은 피드백의 근거 발언으로 인용하지 않아요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>더 빠른 전사</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
       <ul>
         <li><span class="kind" data-kind="better">개선</span>녹음을 여러 조각으로 나눠 동시에 전사해요. 시험한 기기에서는 4분 녹음이 46초에서 18초로 줄었어요.</li>
@@ -1761,8 +1769,8 @@ function snapshot() {
   };
   return {
     id: state.sessionId, title: state.sessionTitle, createdAt: state.sessionCreated, updatedAt: Date.now(),
-    turns: state.turns.map(({ role, text, start, end, originalText, guessed }) =>
-      ({ role, text, start, end, ...(originalText && { originalText }), ...(guessed && { guessed }) })),
+    turns: state.turns.map(({ role, text, start, end, originalText, guessed, repeated }) =>
+      ({ role, text, start, end, ...(originalText && { originalText }), ...(guessed && { guessed }), ...(repeated && { repeated }) })),
     myRole: $("myRole").value,
     mission: {
       selected: $("missionSelect").value,
@@ -2827,6 +2835,9 @@ function renderTurns() {
     });
     const content = field("div", undefined, "turn-content");
     content.append(textarea);
+    if (turn.repeated) {
+      content.append(field("p", "같은 말이 되풀이돼 한 번만 남겼어요. 빠진 말이 있을 수 있으니 원음을 확인해 주세요.", "term-correction"));
+    }
     if (turn.originalText) {
       const details = field("details", undefined, "term-correction");
       details.append(field("summary", "용어 보정 전 전사 보기"), field("p", turn.originalText));
@@ -3086,6 +3097,7 @@ function windowsFor(turns) {
       previous.text += " " + turn.text;
       previous.end = turn.end;
       previous.lastId = turn.id;
+      if (turn.repeated) previous.repeated = true;
     } else {
       merged.push({ ...turn, lastId: turn.id });
     }
@@ -3266,6 +3278,69 @@ $("player").addEventListener("timeupdate", () => {
     $("player").pause();
   }
 });
+// The speech model sometimes falls into a loop and writes the same words over and over.
+// Three or more copies in a row are cut down to one; two in a row is how people really talk.
+function collapseRepeats(text) {
+  const plain = word => word.replace(/[^\p{L}\p{N}]/gu, "") || word;
+  const kept = [];
+  let loop = null;
+  let cut = false;
+  const same = (size, back) => {
+    for (let index = 1; index <= size; index++) {
+      if (plain(kept.at(-index)) !== plain(kept.at(-index - size * back))) return false;
+    }
+    return true;
+  };
+  for (const word of text.split(/\s+/u).filter(Boolean)) {
+    kept.push(word);
+    // Further copies of a loop already cut are dropped as each one completes.
+    if (loop) {
+      if (kept.length < loop.end + loop.size) continue;
+      if (same(loop.size, 1)) {
+        kept.length -= loop.size;
+        continue;
+      }
+      loop = null;
+    }
+    for (let size = 1; size <= 20 && size * 3 <= kept.length; size++) {
+      if (same(size, 1) && same(size, 2)) {
+        kept.length -= size * 2;
+        loop = { size, end: kept.length };
+        cut = true;
+        break;
+      }
+    }
+  }
+  return cut ? kept.join(" ") : text;
+}
+
+// Cleans loops inside a segment, then drops segments that only repeat the ones before them.
+// What stays is marked, because the speech in a loop was not transcribed and needs another listen.
+function cleanRepeats(segments) {
+  const plain = segment => segment.text.replace(/[^\p{L}\p{N}]/gu, "");
+  const kept = [];
+  for (const segment of segments) {
+    const text = collapseRepeats(segment.text);
+    kept.push(text === segment.text ? segment : { ...segment, text, repeated: true });
+    for (let size = 1; size <= 4 && size * 2 <= kept.length; size++) {
+      const last = kept.slice(-size);
+      const before = kept.slice(-size * 2, -size);
+      const length = last.reduce((sum, item) => sum + plain(item).length, 0);
+      // A short answer said twice is ordinary speech, unless it is what a loop left behind.
+      const looped = last.every(item => item.repeated) && before.every(item => item.repeated);
+      if (last.every((item, index) => plain(item) === plain(before[index])) && (length >= 10 || looped)) {
+        kept.length -= size;
+        for (const item of before) {
+          item.repeated = true;
+          item.end = Math.max(item.end, segment.end);
+        }
+        break;
+      }
+    }
+  }
+  return kept;
+}
+
 function correctTranscribedTerms(segment) {
   const raw = segment.text;
   let text = raw.replace(/(?<![가-힣])가[후우]\s+시안(?=\s*블러)/gu, "가우시안");
@@ -3286,7 +3361,7 @@ $("transcribe").addEventListener("click", () => {
     const began = performance.now();
     const pcm = await decodeAudio(file);
     if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
-    const { segments: result } = await transcribeInPieces(pcm);
+    const result = cleanRepeats((await transcribeInPieces(pcm)).segments);
     // Shown with the result, so how fast this device transcribes can be told from the screen.
     const pace = ` 녹음 ${spoken(pcm.length / 16000)}를 ${spoken((performance.now() - began) / 1000)} 만에 전사했어요.`;
     if (!result.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
@@ -3300,7 +3375,10 @@ $("transcribe").addEventListener("click", () => {
       loadPlayer(state.audioUrl);
       const turns = result.map(turn => ({ ...correctTranscribedTerms(turn), role: "" }));
       const corrected = turns.filter(turn => turn.originalText).length;
-      const note = pace + (corrected ? ` 용어를 보정한 ${corrected}개 구간은 원래 전사와 비교할 수 있어요.` : "");
+      const looped = turns.filter(turn => turn.repeated).length;
+      const note = pace
+        + (looped ? ` 같은 말이 되풀이된 ${looped}개 구간은 한 번만 남겼어요. 그 구간은 원음을 들어 확인해 주세요.` : "")
+        + (corrected ? ` 용어를 보정한 ${corrected}개 구간은 원래 전사와 비교할 수 있어요.` : "");
       const split = guessSpeakers(turns);
       revealTurns(turns);
       if (!split) {
@@ -3372,7 +3450,8 @@ function hasReason(text) {
 }
 
 function candidateFor(criterion, turn, previous) {
-  if (turn.role !== criterion.role) return null;
+  // A turn cleaned of a loop may miss what was really said, so it is not quoted as evidence.
+  if (turn.role !== criterion.role || turn.repeated) return null;
   const question = isQuestion(turn.text);
   const adjacent = previous && (previous.lastId ?? previous.id) + 1 === turn.id;
   if (criterion.key === "focus" && question) return { evidence: turn };
