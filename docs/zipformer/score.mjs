@@ -75,7 +75,8 @@ for (const path of resultPaths) {
   const sentenceEnds = (heard.match(/[.?!]/gu) ?? []).length;
   console.log(`\n== ${path}`);
   console.log(`글자 오류율: 적힌 그대로 ${percent(errorRate(reference, heard, false))}, 영어 용어를 한글 표기로 맞추면 ${percent(errorRate(reference, heard, true))}` +
-    ` (화면에 나온 글 기준 ${percent(errorRate(reference, shown, true))})`);
+    ` (화면에 나온 글 기준 ${percent(errorRate(reference, shown, true))}, 적힌 그대로 ${percent(errorRate(reference, shown, false))})`);
+  console.log(`화면의 로마자 낱말: ${(shown.match(/[.]?[A-Za-z][A-Za-z./]*(?: [A-Z][A-Za-z]+)*/gu) ?? []).join(", ") || "없음"}`);
   console.log(`되풀이: 워커 출력 ${loops(heard)}곳(정답 대본 ${loops(reference)}곳), 화면에서 '되풀이' 표시 ${result.status.match(/되풀이된 (\d+)개/u)?.[1] ?? 0}개 구간`);
   console.log(`시간: 전체 ${result.seconds.total.toFixed(1)}초 (모델 준비 ${result.seconds.untilModelReady?.toFixed(1)}초 + 전사 ${result.seconds.transcribing?.toFixed(1)}초), 워커 ${result.workers}개, 코어 ${result.cores}개`);
   console.log(`내려받기: ${(result.downloadBytes / 2 ** 20).toFixed(1)} MiB, 메모리: 전사 전 ${result.memoryMiB.before} MiB → 최고 ${result.memoryMiB.peak} MiB (+${result.memoryMiB.added})`);
