@@ -1,0 +1,6 @@
+{
+  "Docker Compose": "도커 컴포즈", "Dockerfile": "도커파일", "Docker": "도커", "Flask": "플라스크", "API": "에이피아이",
+  "Python": "파이썬", "PostgreSQL": "포스트그레스큐엘", "Ubuntu": "우분투", "slim": "슬림", "requirements": "리콰이어먼츠",
+  "JWT": "제이더블유티", "env": "이엔브이", "gitignore": "깃이그노어", "GitHub Actions": "깃허브 액션스", "Git": "깃",
+  "pytest": "파이테스트", "Postman": "포스트맨", "localhost": "로컬호스트"
+}
