@@ -3334,7 +3334,8 @@ function dropEmptied(sorted) {
       if (before >= 0 && before !== false) segments[first + before] = { ...segments[first + before], end: segments[at].end };
       else {
         const after = segments.slice(at, first + count).findIndex(piece => piece.text);
-        segments[at + after] = { ...segments[at + after], start: segments[at].start };
+        // An emptied piece before this one may have handed down an earlier start already.
+        segments[at + after] = { ...segments[at + after], start: Math.min(segments[at + after].start, segments[at].start) };
       }
     }
   }
