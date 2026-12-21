@@ -83,6 +83,12 @@ for (const path of resultPaths) {
   console.log(`구간: ${result.segments.length}개(정답 발언 ${truth.length}개), 시작 시간 차이 중앙값 ${middle(offsets).toFixed(2)}초, 0.5초 안 ${offsets.filter(value => value <= 0.5).length}/${truth.length}`);
   console.log(`문장부호: 마침표·물음표 ${sentenceEnds}개(정답 ${(reference.match(/[.?!]/gu) ?? []).length}개), 질문 발언 ${questions.length}개 중 물음표가 찍힌 것 ${marked.length}개`);
   console.log(`화자 추정: ${guessed.length ? `${guessed.filter(turn => turn.role === turn.owner).length}/${guessed.length} 구간 맞음` : "추정하지 못함"}`);
+  // 쉼 찾기의 품질: 두 화자의 말이 한 구간에 섞였는가, 발언을 통째로 놓쳤는가, 말이 없는 곳에 글을 적었는가.
+  const mixed = result.segments.filter(segment => new Set(truth.filter(item => overlap(item, segment) > 0.3).map(item => item.role)).size > 1);
+  const missed = truth.filter(item => !result.segments.some(segment => overlap(item, segment) > 0.2));
+  const stray = result.segments.filter(segment => !truth.some(item => overlap(item, segment) > 0.1));
+  console.log(`쉼 찾기: 두 화자가 섞인 구간 ${mixed.length}개, 통째로 놓친 발언 ${missed.length}개, 말이 없는 곳에 적은 구간 ${stray.length}개` +
+    (stray.length ? ` (${stray.map(segment => segment.text).join(" / ").slice(0, 80)})` : ""));
   for (const [term] of terms) {
     const places = truth.filter(item => item.text.includes(term));
     const written = places.map(item => result.segments.filter(segment => overlap(item, segment) > 0.3).map(segment => segment.text).join(" "));
