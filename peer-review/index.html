@@ -993,6 +993,26 @@ score는 1~5의 정수입니다. 1 미흡, 3 적절, 5 탁월. id와 score만 �
   }
 }
 
+// One voice print for each span of the recording, for telling the two speakers apart by their voices.
+async function voicePrints(library, audio, spans) {
+  const id = "onnx-community/wespeaker-voxceleb-resnet34-LM";
+  const revision = "6a61a1833ff2583aabeba044f5c8221f00b67ceb";
+  status(2, "목소리 구분 준비 중", { detail: "처음 실행할 때 작은 모델을 하나 더 내려받아요." });
+  const processor = await library.AutoProcessor.from_pretrained(id, { revision });
+  const model = await library.AutoModel.from_pretrained(id, { revision, dtype: "fp32", device: "wasm" });
+  const prints = [];
+  try {
+    for (const [index, [start, end]] of spans.entries()) {
+      const output = await model(await processor(audio.subarray(start, end)));
+      prints.push(Float32Array.from(Object.values(output)[0].data));
+      status(2, "목소리 구분 중", { value: 100 * (index + 1) / spans.length, detail: `${index + 1} / ${spans.length}개 구간` });
+    }
+  } finally {
+    await model.dispose();
+  }
+  return prints;
+}
+
 // The speech model stays loaded between pieces; the page hands them out one at a time.
 let speech;
 
@@ -1011,6 +1031,10 @@ self.onmessage = async ({ data }) => {
       speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-small",
         "36050c46d777d46dc4b5f43f6d90574fc38f8732", "q8", "wasm", "한국어 전사");
       self.postMessage({ type: "ready" });
+      return;
+    }
+    if (data.kind === "voices") {
+      self.postMessage({ type: "result", result: await voicePrints(library, data.audio, data.spans) });
       return;
     }
     const engine = !data.cpuOnly && await navigator.gpu?.requestAdapter().catch(() => null) ? "webgpu" : "wasm";
@@ -3022,6 +3046,30 @@ function transcribeInPieces(pcm) {
   });
 }
 
+// Tells the two voices of the recording apart, one print for each segment. The recording is handed over
+// to the worker. When this fails the speakers are still guessed from the words, so only a cancel is passed on.
+async function hearVoices(pcm, segments) {
+  const rate = 16000;
+  const spans = segments.map(({ start, end }) => {
+    const from = Math.max(0, Math.round(start * rate));
+    const to = Math.min(pcm.length, Math.round(end * rate));
+    // The middle eight seconds of a long segment are enough to know the voice by.
+    const spare = Math.max(0, to - from - 8 * rate) >> 1;
+    return [from + spare, to - spare];
+  });
+  const usable = spans.map(([from, to]) => to - from >= 0.4 * rate);
+  try {
+    const found = await runWorker({ kind: "voices", audio: pcm, spans: spans.filter((_, index) => usable[index]) }, [pcm.buffer]);
+    if (!found) return null;
+    let next = 0;
+    return splitVoices(usable.map(use => use ? found[next++] : null), spans.map(([from, to]) => to - from >= 1.5 * rate));
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    console.warn("목소리 구분을 건너뜀:", error);
+    return null;
+  }
+}
+
 // "3분 12초", for telling how long something took.
 function spoken(seconds) {
   const whole = Math.max(1, Math.round(seconds));
@@ -3472,9 +3520,11 @@ $("transcribe").addEventListener("click", () => {
     const pcm = await decodeAudio(file);
     if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
     const result = joinBrokenSentences(cleanRepeats((await transcribeInPieces(pcm)).segments));
-    // Shown with the result, so how fast this device transcribes can be told from the screen.
-    const pace = ` 녹음 ${spoken(pcm.length / 16000)}를 ${spoken((performance.now() - began) / 1000)} 만에 전사했어요.`;
     if (!result.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
+    const length = pcm.length / 16000;
+    const voices = await hearVoices(pcm, result);
+    // Shown with the result, so how fast this device transcribes can be told from the screen.
+    const pace = ` 녹음 ${spoken(length)}를 ${spoken((performance.now() - began) / 1000)} 만에 전사했어요.`;
     return () => {
       clearTranscript();
       Object.assign(state, {
@@ -3489,7 +3539,7 @@ $("transcribe").addEventListener("click", () => {
       const note = pace
         + (looped ? ` 같은 말이 되풀이된 ${looped}개 구간은 한 번만 남겼어요. 그 구간은 원음을 들어 확인해 주세요.` : "")
         + (corrected ? ` 용어를 보정한 ${corrected}개 구간은 원래 전사와 비교할 수 있어요.` : "");
-      const split = guessSpeakers(turns);
+      const split = guessSpeakers(turns, voices);
       revealTurns(turns);
       if (!split) {
         showStatus(`전사를 마쳤어요. 화자를 나누지 못해서 ${turns.length}개 구간의 화자를 직접 지정해 주세요.${note}`);
@@ -3499,7 +3549,7 @@ $("transcribe").addEventListener("click", () => {
       const included = includedTurns();
       renderFeedback(quickAssessment(included), included.length, 0, true);
       // The draft's own note asks to check the guessed speakers, so this message does not say it again.
-      showStatus(`전사를 마치고 리뷰 초안까지 만들었어요.${note}`);
+      showStatus(`전사를 마치고 리뷰 초안까지 만들었어요.${split === "voices" ? " 화자는 목소리로 나눴어요." : ""}${note}`);
     };
   });
 });
@@ -3539,7 +3589,50 @@ function includedTurns() {
 
 // A first guess for a two-person review: whoever asks or requests is the reviewer, the other is the presenter.
 // Returns false, leaving the turns unassigned, when that puts everything on one side.
-function guessSpeakers(turns) {
+// Splits the voice prints in two by how alike they sound. The two groups are found from the prints of
+// segments long enough to carry a voice (`steady`); a print of a shorter segment drifts toward other short
+// ones whoever speaks, so it is only placed in the nearer group afterwards. `apart` tells how different
+// the two groups are, and each print's margin how clearly it belongs to its group.
+function splitVoices(prints, steady) {
+  const dot = (a, b) => a.reduce((sum, value, index) => sum + value * b[index], 0);
+  const unit = vector => {
+    const length = Math.sqrt(dot(vector, vector)) || 1;
+    return vector.map(value => value / length);
+  };
+  const mean = vectors => vectors[0].map((_, index) => vectors.reduce((sum, vector) => sum + vector[index], 0) / vectors.length);
+  const vectors = prints.map(print => print && unit(Array.from(print)));
+  const kept = vectors.filter((vector, index) => vector && steady[index]);
+  if (kept.length < 4) return null;
+  // The first split is along the direction in which the prints differ most.
+  const middle = mean(kept);
+  const centred = kept.map(vector => vector.map((value, index) => value - middle[index]));
+  let axis = centred.reduce((far, vector) => dot(vector, vector) > dot(far, far) ? vector : far);
+  for (let round = 0; round < 30; round++) {
+    const next = middle.map(() => 0);
+    for (const vector of centred) {
+      const weight = dot(vector, axis);
+      vector.forEach((value, index) => { next[index] += weight * value; });
+    }
+    axis = unit(next);
+  }
+  let groups = centred.map(vector => dot(vector, axis) > 0 ? 1 : 0);
+  let centres;
+  for (let round = 0; round < 20; round++) {
+    if (!groups.includes(0) || !groups.includes(1)) return null;
+    centres = [0, 1].map(group => unit(mean(kept.filter((_, index) => groups[index] === group))));
+    const moved = kept.map(vector => dot(vector, centres[1]) > dot(vector, centres[0]) ? 1 : 0);
+    if (moved.every((group, index) => group === groups[index])) break;
+    groups = moved;
+  }
+  const near = vectors.map(vector => vector && [dot(vector, centres[0]), dot(vector, centres[1])]);
+  return {
+    apart: 1 - dot(centres[0], centres[1]),
+    groups: near.map(pair => pair && (pair[1] > pair[0] ? 1 : 0)),
+    margins: near.map(pair => pair ? Math.abs(pair[1] - pair[0]) : 0)
+  };
+}
+
+function guessSpeakers(turns, voices) {
   const asks = text => isQuestion(text) || /(?:설명해|보여|말씀해|알려|확인해)\s?주(?:세요|시죠|십시오)/u.test(text)
     || /(?:설명|시연|실행|확인)[^.?!]{0,10}부탁|궁금(?:해요|합니다|한데)/u.test(text)
     // Two sentences can share a segment that has no punctuation between them.
@@ -3548,16 +3641,38 @@ function guessSpeakers(turns) {
   const leads = text => /(?:같이|쪽을?|부분을?|한\s?번)\s*(?:볼게요|보겠습니다|보죠)/u.test(text)
     || /잘\s?하셨|이해하고 계시|설명 잘 들었|좋은 경험|(?:하신|으신|기신|셨던)\s?거군요|셨군요/u.test(text);
   const agrees = text => /^(?:(?:네|아|음|어)[,.\s]*)?(?:맞아요|맞습니다|그렇군요|좋네요|좋습니다|확인했습니다|이해했습니다)/u.test(text);
-  const guesses = [];
-  turns.forEach((turn, index) => {
-    const text = turn.text.trim();
+  const worded = (index, before) => {
+    const text = turns[index].text.trim();
     // Agreement after an explanation is the reviewer's; right after a question it is the answer.
-    const answers = index > 0 && guesses[index - 1] === "reviewer" && isQuestion(turns[index - 1].text);
-    guesses.push(asks(text) || leads(text) || (agrees(text) && !answers) ? "reviewer" : "presenter");
-  });
+    const answers = index > 0 && before[index - 1] === "reviewer" && isQuestion(turns[index - 1].text);
+    return asks(text) || leads(text) || (agrees(text) && !answers) ? "reviewer" : "presenter";
+  };
+  let guesses = [];
+  turns.forEach((_, index) => guesses.push(worded(index, guesses)));
+  // With two voices told apart, the words only say which voice is the reviewer's: the one whose turns
+  // more often ask, lead or agree. A turn whose voice is unclear keeps the guess from its words.
+  const clear = index => voices.groups[index] !== null && voices.margins[index] >= 0.15;
+  let heard = false;
+  if (voices && voices.apart >= 0.25) {
+    const share = [0, 1].map(group => {
+      const members = guesses.filter((_, index) => clear(index) && voices.groups[index] === group);
+      return members.filter(role => role === "reviewer").length / (members.length || 1);
+    });
+    // When the words do not tell, the voice that talks less is taken for the reviewer's.
+    const talk = [0, 1].map(group => turns.reduce((sum, turn, index) =>
+      sum + (clear(index) && voices.groups[index] === group ? turn.end - turn.start || 0 : 0), 0));
+    const reviewer = share[0] !== share[1] ? (share[1] > share[0] ? 1 : 0) : talk[1] < talk[0] ? 1 : 0;
+    const mixed = [];
+    turns.forEach((_, index) => mixed.push(clear(index)
+      ? voices.groups[index] === reviewer ? "reviewer" : "presenter" : worded(index, mixed)));
+    if (new Set(mixed).size === 2) {
+      guesses = mixed;
+      heard = true;
+    }
+  }
   if (new Set(guesses).size < 2) return false;
   turns.forEach((turn, index) => Object.assign(turn, { role: guesses[index], guessed: true }));
-  return true;
+  return heard ? "voices" : "words";
 }
 
 // The speech model writes a question mark for most questions but not all, so the ending counts too, and
