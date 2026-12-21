@@ -40,8 +40,8 @@
   main { max-width:1010px; margin:auto; padding:46px 28px 84px; }
   .intro { margin-bottom:30px; }
   /* Keeps focused controls and headings clear of the sticky step bar. */
-  html { scroll-padding-top:76px; }
-  .skip { position:absolute; left:12px; top:-60px; z-index:9; padding:9px 14px; border-radius:9px; background:var(--surface); color:var(--primary); font-weight:700; }
+  html { scroll-padding-top:88px; }
+  .skip { position:absolute; left:12px; top:-60px; z-index:9; padding:10px 14px; border-radius:9px; background:var(--surface); color:var(--primary); font-weight:700; }
   .skip:focus { top:10px; }
   /* The skip link's target is a landmark, not a control. */
   #main:focus-visible { outline:none; }
@@ -52,17 +52,51 @@
   h2 { font-size:1.46rem; letter-spacing:-.04em; }
   h3 { font-size:1.06rem; }
   .intro p,.muted { color:var(--muted); }
-  .stepper { position:sticky; top:8px; z-index:6; display:flex; gap:4px; flex-wrap:wrap; margin:0 0 18px; padding:5px; background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 14px var(--job-shadow); }
-  .stepper button { flex:1 1 auto; display:flex; gap:7px; align-items:center; justify-content:center; border:0; background:none; color:var(--muted); font-size:.89rem; font-weight:600; }
-  .stepper b { display:grid; place-items:center; border:1px solid var(--line); width:1.5rem; height:1.5rem; border-radius:50%; }
-  .stepper [aria-current] { background:var(--secondary); color:var(--primary); font-weight:720; }
-  .stepper [aria-current] b { background:var(--primary); color:var(--surface); border-color:var(--primary); }
+  /* The steps sit on one line that fills up to the current step, and a step whose result is there shows a check.
+     After "Animated Progress Stepper" by ShadcnSpace on 21st.dev (MIT), rebuilt without a framework. */
+  .stepper { position:sticky; top:8px; z-index:6; display:flex; margin:0 0 18px; padding:5px; background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 14px var(--job-shadow); }
+  .stepper button { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:3px; align-items:center; justify-content:center; border:0; padding:6px 4px; background:none; color:var(--muted); font-size:.89rem; font-weight:600; line-height:1.2; word-break:keep-all; }
+  /* Fading the whole button would let the line show through its number. */
+  .stepper button:disabled { opacity:1; color:var(--control-line); }
+  .stepper b { position:relative; z-index:1; display:grid; place-items:center; border:1px solid var(--muted); width:1.5rem; height:1.5rem; border-radius:50%; background:var(--surface); }
+  /* A step that cannot be opened yet is told apart by its dashed ring, not by its shade alone. */
+  .stepper :disabled b { border-style:dashed; border-color:var(--control-line); }
+  @media(hover:hover) { .stepper button:hover:not(:disabled) { background:var(--surface-tint); color:var(--primary); } }
+  .stepper button:active:not(:disabled) { background:var(--surface-tint); }
+  .stepper [aria-current] { color:var(--primary); font-weight:720; }
+  .stepper [aria-current] b { background:var(--primary); color:var(--surface); border-color:var(--primary); box-shadow:0 0 0 3px var(--secondary); }
+  /* The number stays in the button's name; the check is drawn over it. */
+  .stepper [data-done]:not([aria-current]) b { background:var(--secondary); border-style:solid; border-color:currentColor; font-size:0; }
+  .stepper [data-done]:not([aria-current], :disabled) b { color:var(--primary); }
+  .stepper [data-done]:not([aria-current]) b::after { content:""; position:absolute; top:50%; left:50%; width:6px; height:11px; margin:-7px 0 0 -3px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  /* The line runs from the middle of the first number to the middle of the last: dashed ahead, solid where it has filled. */
+  .step-track { position:absolute; top:calc(10px + .75rem); left:calc(5px + (100% - 10px) / 8); right:calc(5px + (100% - 10px) / 8); height:2px; background:repeating-linear-gradient(90deg, var(--control-line) 0 4px, transparent 4px 8px); pointer-events:none; }
+  .step-track i { position:relative; display:block; width:calc((var(--step, 1) - 1) / 3 * 100%); height:100%; border-radius:2px; background:var(--primary); }
+  /* A dot leads the line and comes to rest behind the current number. */
+  .step-track i::after { content:""; position:absolute; top:-3px; right:-4px; width:8px; height:8px; border-radius:50%; background:var(--primary); }
+  @media(forced-colors:active) {
+    .step-track { background:GrayText; }
+    .step-track i, .step-track i::after { background:Highlight; }
+    .stage-seg { outline:1px solid CanvasText; outline-offset:-1px; }
+    .stage-seg i { background:Highlight; }
+    .stepper [aria-current] b { outline:2px solid Highlight; outline-offset:2px; }
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .step-track i { transition:width .45s cubic-bezier(.2,0,0,1); }
+    .stepper [aria-current] b { animation:step-pulse .7s .25s ease-out backwards; }
+    .stepper [data-done]:not([aria-current]) b::after { animation:step-check .3s cubic-bezier(.3,1.4,.5,1) backwards; }
+  }
+  @keyframes step-pulse {
+    from { box-shadow:0 0 0 3px var(--secondary), 0 0 0 3px color-mix(in srgb, var(--primary) 45%, transparent); }
+    to { box-shadow:0 0 0 3px var(--secondary), 0 0 0 11px transparent; }
+  }
+  @keyframes step-check { from { opacity:0; transform:rotate(45deg) scale(.3); } }
   /* One step is shown at a time. A panel's own hidden state still says whether it has content. */
   main[data-view="1"] [data-step]:not([data-step="1"]),
   main[data-view="2"] [data-step]:not([data-step="2"]),
   main[data-view="3"] [data-step]:not([data-step="3"]),
   main[data-view="4"] [data-step]:not([data-step="4"]) { display:none; }
-  .panel h2 { scroll-margin-top:76px; }
+  .panel h2 { scroll-margin-top:88px; }
   .panel { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:26px; margin-bottom:18px; }
   .panel > h2 { margin-bottom:4px; }
   .controls { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:15px; }
@@ -221,7 +255,8 @@
   .job-stages { margin-top:10px; }
   .stage-rail, #jobSteps { display:grid; grid-template-columns:3fr 4fr 5fr; gap:4px; }
   .stage-rail { position:relative; padding-top:34px; }
-  .stage-seg { height:8px; border-radius:6px; background:var(--job-track); overflow:hidden; }
+  /* A stage still ahead is an outline and a finished one is solid, so both stand out from the panel. */
+  .stage-seg { height:8px; border-radius:6px; box-shadow:inset 0 0 0 1px var(--job-line); overflow:hidden; }
   .stage-seg i { display:block; width:0; height:100%; border-radius:6px; background:var(--job-accent); }
   .stage-seg[data-state="done"] i { width:100%; }
   .stage-seg[data-state="busy"] i { width:30%; animation:job-sweep 1.45s ease-in-out infinite alternate; }
@@ -251,12 +286,14 @@
   }
   audio { width:100%; margin-top:13px; }
   #turns { margin-top:10px; max-height:560px; overflow:auto; border:1px solid var(--line); border-radius:12px; }
-  .turn { display:grid; grid-template-columns:116px 140px minmax(0,1fr); gap:10px; padding:12px; align-items:start; border-bottom:1px solid var(--line); }
+  .turn { display:grid; grid-template-columns:116px 148px minmax(0,1fr); gap:10px; padding:12px; align-items:start; border-bottom:1px solid var(--line); }
   .turn:last-child { border-bottom:none; }
   /* Long recordings produce hundreds of rows. Rows outside the scroll area are not laid out. */
   .turn { content-visibility:auto; contain-intrinsic-size:auto 150px; }
   .turn button { font-variant-numeric:tabular-nums; font-size:.85rem; }
   .turn select { width:100%; font-size:.88rem; }
+  .turn-speaker { display:grid; gap:6px; justify-items:start; min-width:0; }
+  .guess-tag { padding:1px 8px; border-radius:99px; background:var(--secondary); color:var(--ink); font-size:.78rem; font-weight:650; }
   .turn-content { min-width:0; }
   .turn textarea { field-sizing:content; }
   .term-correction { color:var(--muted); font-size:.83rem; margin-top:5px; overflow-wrap:anywhere; }
@@ -270,11 +307,13 @@
   blockquote { margin:9px 0; padding:8px 10px; border-left:3px solid var(--accent); background:var(--surface-tint); overflow-wrap:anywhere; }
   /* The utterance before the evidence is context: it is set lighter than the evidence itself. */
   blockquote.context { padding-block:4px; border-left-color:var(--line); background:none; color:var(--muted); font-size:.9rem; }
-  .citation { padding:3px 9px; min-height:32px; font-size:.78rem; margin-bottom:4px; font-variant-numeric:tabular-nums; }
+  .citation { position:relative; padding:3px 9px; min-height:32px; font-size:.78rem; margin-bottom:4px; font-variant-numeric:tabular-nums; }
+  /* The button stays small beside its quote; the area that takes a tap is 44px tall. */
+  .citation::before { content:""; position:absolute; inset:-6px 0; }
   .segmented { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:15px; border:0; padding:0; min-width:0; }
   .segmented legend { float:inline-start; padding:0; }
   .segmented > div { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--control-line); border-radius:12px; background:var(--surface-tint); }
-  .segmented label { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:42px; padding:6px 14px; border-radius:9px; color:var(--muted); font-weight:650; cursor:pointer; }
+  .segmented label { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:6px 14px; border-radius:9px; color:var(--muted); font-weight:650; cursor:pointer; }
   .segmented input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
   @media(hover:hover) { .segmented label:hover { color:var(--ink); } }
   .segmented label:active { color:var(--ink); }
@@ -283,8 +322,8 @@
   .segmented small { padding:1px 7px; border-radius:99px; background:var(--secondary); color:var(--ink); font-size:.78rem; font-weight:650; }
   /* The draft is the thing to check and copy, so the editor grows with it and the page scrolls. */
   #reviewText { margin-top:12px; min-height:200px; field-sizing:content; }
-  #reportBox { margin-top:18px; }
   #reportBox summary { cursor:pointer; font-weight:600; }
+  :is(#promptBox, #reportBox) summary { padding-block:10px; }
   #reportText, #promptText { margin-top:10px; min-height:200px; }
   #reviewDraftStatus:not(:empty) { margin-top:10px; padding:8px 10px; border-inline-start:3px solid var(--accent); background:var(--surface-tint); }
   /* Mission picker: track, then stage, then the one to three missions of that stage. */
@@ -368,6 +407,7 @@
   @media(prefers-reduced-motion:no-preference) {
     .update[open] ul { animation:update-in .2s ease-out; }
     .memo-panel { animation:memo-in .22s cubic-bezier(0,0,.2,1); }
+    .memo-trigger { transition:transform .25s cubic-bezier(.2,0,0,1), opacity .2s; }
   }
   .mission-line { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:start; padding:11px 0; border-top:1px solid var(--line); }
   .mission-line input { margin-top:.2em; }
@@ -388,9 +428,7 @@
   footer { color:var(--muted); font-size:.85rem; }
   @media(max-width:650px) {
     main { padding:30px 15px; }
-    /* Four steps share one row: the name sits under its number. */
-    .stepper { flex-wrap:nowrap; gap:2px; }
-    .stepper button { flex:1 1 0; flex-direction:column; gap:3px; min-width:0; padding:6px 2px; font-size:.78rem; line-height:1.2; word-break:keep-all; }
+    .stepper button { padding:6px 2px; font-size:.78rem; }
     html { scroll-padding-top:92px; }
     .panel h2 { scroll-margin-top:92px; }
     .header-inner { padding-inline:15px; }
@@ -404,7 +442,9 @@
     /* The full names do not fit two to a row on a phone. */
     #turns + .controls .label-full { display:none; }
     #turns + .controls .label-short { display:inline; }
-    .turn { grid-template-columns:1fr 1fr; }
+    /* The select takes the room the two buttons leave, so the longer role name fits. */
+    .turn { grid-template-columns:auto minmax(0,1fr); }
+    .turn select { padding-inline:8px; }
     .turn-content { grid-row:2; grid-column:1/-1; }
     .drop[data-attached] { grid-template-columns:auto minmax(0,1fr); }
     .drop[data-attached] .file-button { grid-column:2; }
@@ -418,6 +458,8 @@
     /* Keeps the memo button clear of the recording bar and the sticky draft buttons. */
     body:has(#recordFloat:not([inert])) .memo { bottom:86px; }
     main[data-view="2"] ~ .memo { bottom:112px; }
+    /* While the page scrolls down the button steps aside, so it does not sit on the text being read. */
+    .memo-trigger[data-away]:not(:focus-visible) { transform:translateY(200px); opacity:0; pointer-events:none; }
   }
 </style>
 </head>
@@ -436,17 +478,18 @@
   <div class="intro">
     <button id="updatesOpen" class="update-pill" type="button" aria-haspopup="dialog">
       <span class="update-tag">새 소식</span>
-      <span>진행 막대가 단계를 보여 줘요</span>
+      <span>화면 검수에서 찾은 문제를 고쳤어요</span>
       <span class="update-more"><span>내역 보기 </span><i aria-hidden="true">→</i></span>
     </button>
     <h1>동료평가 리뷰 초안 쓰기</h1>
     <p>평가 대화를 녹음하면 리뷰 초안을 만들어 드려요. 확인하고 고쳐서 코디세이 평가란에 붙여 넣으세요.</p>
   </div>
   <nav class="stepper" aria-label="진행 단계">
-    <button type="button" aria-current="step"><b>1</b> 녹음</button>
-    <button type="button" disabled><b>2</b> 전사와 화자</button>
-    <button type="button" disabled><b>3</b> 리뷰 초안</button>
-    <button type="button" disabled><b>4</b> 개인 피드백</button>
+    <span class="step-track" aria-hidden="true"><i></i></span>
+    <button type="button" aria-current="step"><b>1</b> 녹음<span class="sr-only"></span></button>
+    <button type="button" disabled><b>2</b> 전사와 화자<span class="sr-only"></span></button>
+    <button type="button" disabled><b>3</b> 리뷰 초안<span class="sr-only"></span></button>
+    <button type="button" disabled><b>4</b> 개인 피드백<span class="sr-only"></span></button>
   </nav>
   <section id="statusBox" hidden aria-label="작업 상태">
     <div id="jobHeader" class="job-header" hidden>
@@ -664,13 +707,29 @@
   </section>
   <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 지울 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
-<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-1">
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-3">
   <div class="updates-head">
     <h2 id="updatesHeading">업데이트 내역</h2>
     <button id="updatesClose" type="button">닫기</button>
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>화면 검수 반영</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="fix">수정</span>화자 선택 상자에서 역할 이름이 잘리지 않고, 추정한 화자는 상자 아래에 따로 표시해요.</li>
+        <li><span class="kind" data-kind="fix">수정</span>작업을 마쳤다는 안내가 다른 단계까지 따라오지 않아요.</li>
+        <li><span class="kind" data-kind="better">개선</span>좁은 화면에서 아래로 읽어 내려갈 때 메모 버튼이 비켜나요.</li>
+        <li><span class="kind" data-kind="better">개선</span>시간 버튼과 접는 줄을 누르기 쉽게 넓히고, 남은 단계의 선을 더 또렷하게 했어요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
+      <summary><span>이어지는 단계 표시줄</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="better">개선</span>네 단계가 선 하나로 이어지고, 지금 단계까지 선이 차올라요.</li>
+        <li><span class="kind" data-kind="better">개선</span>결과가 준비된 단계에는 체크 표시가 붙어요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>단계별 진행 막대</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
       <ul>
         <li><span class="kind" data-kind="better">개선</span>전사와 분석이 어느 단계까지 왔는지 막대 하나로 보여 줘요.</li>
@@ -1558,6 +1617,8 @@ function step(number, { record = true } = {}) {
     if (index + 1 === number) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
   });
+  // The line between the steps fills up to this one.
+  stepButtons[0].parentElement.style.setProperty("--step", number);
   if (!changed || !record) return;
   try {
     // Each step is a history entry, so the browser's Back button returns to the previous step.
@@ -1570,13 +1631,21 @@ function step(number, { record = true } = {}) {
 window.addEventListener("popstate", () => {
   const wanted = Number(/^#step-([1-4])$/u.exec(location.hash)?.[1] ?? (location.hash ? NaN : 1));
   if (!wanted) return;
+  leaveNotice();
   step(stepButtons[wanted - 1].disabled ? 1 : wanted, { record: false });
 });
 
 function renderStepper() {
   const transcribed = state.turns.length > 0;
   const reachable = [true, transcribed, transcribed || hasDraft(), transcribed];
-  stepButtons.forEach((button, index) => { button.disabled = !reachable[index]; });
+  // A check marks a step whose result is there: a transcript, confirmed speakers, a current draft, feedback.
+  const settled = transcribed && state.turns.every(turn => turn.role && !turn.guessed);
+  const ready = [transcribed, settled, hasDraft() && !staleDraft(), !$("resultPanel").hidden];
+  stepButtons.forEach((button, index) => {
+    button.disabled = !reachable[index];
+    button.toggleAttribute("data-done", ready[index]);
+    button.lastElementChild.textContent = ready[index] ? " 완료" : "";
+  });
   $("reviewEmpty").hidden = !$("reviewPanel").hidden;
   $("feedbackEmpty").hidden = !$("resultPanel").hidden;
   $("feedbackEmptyNote").textContent = staleDraft()
@@ -1590,10 +1659,20 @@ function openStep(number) {
   document.querySelector(`main [data-step="${number}"]:not([hidden]) h2`)?.focus();
 }
 
-stepButtons.forEach((button, index) => button.addEventListener("click", () => openStep(index + 1)));
-$("toReview").addEventListener("click", () => openStep(3));
-$("toFeedback").addEventListener("click", () => openStep(4));
-for (const button of document.querySelectorAll(".to-speakers")) button.addEventListener("click", () => openStep(2));
+// A finished job's message belongs to the step it ended on, so it goes when the user moves on.
+// A running job and an error with its retry stay.
+function leaveNotice() {
+  if (!state.active && !state.recording && !$("statusBox").classList.contains("error")) showStatus("");
+}
+function visitStep(number) {
+  leaveNotice();
+  openStep(number);
+}
+
+stepButtons.forEach((button, index) => button.addEventListener("click", () => visitStep(index + 1)));
+$("toReview").addEventListener("click", () => visitStep(3));
+$("toFeedback").addEventListener("click", () => visitStep(4));
+for (const button of document.querySelectorAll(".to-speakers")) button.addEventListener("click", () => visitStep(2));
 
 function updateControls() {
   const busy = Boolean(state.active) || Boolean(state.recording);
@@ -2638,19 +2717,25 @@ function renderTurns() {
     });
     actions.append(play, document.createElement("br"), split);
     const select = field("select");
-    select.setAttribute("aria-label", `${index + 1}번 구간 화자`);
+    select.setAttribute("aria-label", `${index + 1}번 구간 화자${turn.guessed ? " · 추정" : ""}`);
     const speakers = { "": "화자 지정", ...roles, skip: "제외" };
     for (const [value, label] of Object.entries(speakers)) {
-      const option = field("option", value === turn.role && turn.guessed ? `${label} · 추정` : label);
+      const option = field("option", label);
       option.value = value;
       select.append(option);
     }
     select.value = turn.role;
+    // A guess is marked beside the select, so the role name itself always fits.
+    const guess = field("small", "추정", "guess-tag");
+    guess.hidden = !turn.guessed;
+    const speaker = field("div", undefined, "turn-speaker");
+    speaker.append(select, guess);
     select.addEventListener("change", () => {
       turn.role = select.value;
       // A speaker the user chose is no longer a guess.
       delete turn.guessed;
-      for (const option of select.options) option.textContent = speakers[option.value];
+      guess.hidden = true;
+      select.setAttribute("aria-label", `${index + 1}번 구간 화자`);
       transcriptChanged();
     });
     const content = field("div", undefined, "turn-content");
@@ -2660,7 +2745,7 @@ function renderTurns() {
       details.append(field("summary", "용어 보정 전 전사 보기"), field("p", turn.originalText));
       content.append(details);
     }
-    row.append(actions, select, content);
+    row.append(actions, speaker, content);
     $("turns").append(row);
   }
 }
@@ -3007,7 +3092,8 @@ $("transcribe").addEventListener("click", () => {
       // With both speakers found the draft follows at once; the guess stays marked until the user confirms it.
       const included = includedTurns();
       renderFeedback(quickAssessment(included), included.length, 0, true);
-      showStatus(`전사를 마치고 리뷰 초안까지 만들었어요. 화자는 문장 단서로 추정했으니 ‘전사와 화자’에서 확인해 주세요.${note}`);
+      // The draft's own note asks to check the guessed speakers, so this message does not say it again.
+      showStatus(`전사를 마치고 리뷰 초안까지 만들었어요.${note}`);
     };
   });
 });
@@ -3259,6 +3345,15 @@ function setMemoOpen(open) {
 $("memoText").value = readMemo();
 $("memoDot").hidden = !$("memoText").value.trim();
 $("memoOpen").addEventListener("click", () => setMemoOpen(true));
+// Scrolling down sends the button away and scrolling up, or reaching the end, brings it back. Only a narrow screen styles this.
+let memoScroll = window.scrollY;
+window.addEventListener("scroll", () => {
+  const y = Math.max(0, window.scrollY);
+  if (Math.abs(y - memoScroll) < 8) return;
+  const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 8;
+  $("memoOpen").toggleAttribute("data-away", y > memoScroll && !atEnd);
+  memoScroll = y;
+}, { passive: true });
 $("memoClose").addEventListener("click", () => setMemoOpen(false));
 $("memoPanel").addEventListener("keydown", event => {
   if (event.key !== "Escape" || event.isComposing) return;
