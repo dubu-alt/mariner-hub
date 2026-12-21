@@ -900,20 +900,281 @@ async function loadPipeline(library, task, model, revision, dtype, device, name)
   });
 }
 
+// Korean speech model: the Zipformer transducer trained on KsponSpeech (Apache-2.0), int8 files, pinned to one
+// revision. The three networks run on ONNX Runtime Web; the features and the search are written out below.
+const speechRuntime = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+const speechSource = "https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/resolve/4eecf29bd7799383116985ee57ec79239dbab8b4/";
+const speechFiles = [
+  ["encoder", "encoder-epoch-99-avg-1.int8.onnx", 70784728, "8b196d723421a0513c98ec25da2c43420c029e817f5e4a90b29ff80291c0af2b"],
+  ["decoder", "decoder-epoch-99-avg-1.int8.onnx", 2844692, "2cc8c04ea080a657c18ebc59702e6b049cef08163eba5d68ac5bf707925cb0fb"],
+  ["joiner", "joiner-epoch-99-avg-1.int8.onnx", 2581421, "eb654db1ea2cc9d63474855f65958b6059084692a9f2eb4f3812aceb1e416a20"],
+  ["tokens", "tokens.txt", 60246, "016bdf0965029263b7ad01b742366ee542ef0bef38261510e8176ff6f2e9e668"]
+];
+
+// Downloads one model file, or takes it from the browser's cache. A file that does not match its
+// checksum is refused, so a changed download cannot reach the runtime.
+async function modelFile([, name, size, checksum], progress) {
+  const url = speechSource + name;
+  const cache = await self.caches?.open("mariner-speech-model").catch(() => null);
+  const stored = await cache?.match(url);
+  if (stored) {
+    progress(size);
+    return new Uint8Array(await stored.arrayBuffer());
+  }
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("전사 모델을 내려받지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.");
+  const bytes = new Uint8Array(size);
+  const reader = response.body.getReader();
+  let filled = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (filled + value.length > size) throw new Error("전사 모델 파일의 크기가 달라요. 다시 시도해 주세요.");
+    bytes.set(value, filled);
+    filled += value.length;
+    progress(filled);
+  }
+  if (self.crypto?.subtle) {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const hex = [...digest].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    if (filled !== size || hex !== checksum) throw new Error("전사 모델 파일이 원본과 달라요. 다시 시도해 주세요.");
+  }
+  await cache?.put(url, new Response(bytes.slice())).catch(() => {});
+  return bytes;
+}
+
+async function loadSpeech() {
+  const name = "한국어 전사";
+  status(1, `${name} 모델 준비 중`, { detail: "처음 실행할 때 모델을 내려받아요." });
+  const ort = await import(speechRuntime + "ort.wasm.min.mjs");
+  ort.env.wasm.wasmPaths = speechRuntime;
+  ort.env.wasm.numThreads = 1;
+  const total = speechFiles.reduce((sum, file) => sum + file[2], 0);
+  const loaded = {};
+  const got = {};
+  let lastUpdate = 0;
+  await Promise.all(speechFiles.map(async file => {
+    got[file[0]] = await modelFile(file, bytes => {
+      loaded[file[0]] = bytes;
+      const now = Date.now();
+      if (now - lastUpdate < 220) return;
+      lastUpdate = now;
+      const sum = Object.values(loaded).reduce((a, b) => a + b, 0);
+      status(1, `${name} 모델 파일 다운로드 중`, { value: 100 * sum / total, loaded: sum, total });
+    });
+  }));
+  status(1, `${name} 모델을 브라우저에 불러오는 중`);
+  const session = bytes => ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+  const tokens = [];
+  for (const line of new TextDecoder().decode(got.tokens).split("\n")) {
+    const at = line.lastIndexOf(" ");
+    if (at > 0) tokens[Number(line.slice(at + 1))] = line.slice(0, at);
+  }
+  return {
+    ort, tokens, mel: melFilters(),
+    encoder: await session(got.encoder), decoder: await session(got.decoder), joiner: await session(got.joiner)
+  };
+}
+
+// The model was trained on Kaldi filterbank features: 25 ms frames every 10 ms, 80 mel bands between
+// 20 Hz and 7.6 kHz. Each band is kept as [first FFT bin, weights].
+function melFilters() {
+  const mel = hertz => 1127 * Math.log(1 + hertz / 700);
+  const low = mel(20);
+  const step = (mel(7600) - low) / 81;
+  const filters = [];
+  for (let band = 0; band < 80; band++) {
+    const left = low + band * step;
+    const center = left + step;
+    const right = center + step;
+    let first = -1;
+    const weights = [];
+    for (let bin = 0; bin < 256; bin++) {
+      const at = mel(bin * 16000 / 512);
+      if (at <= left || at >= right) continue;
+      if (first < 0) first = bin;
+      weights.push(at <= center ? (at - left) / step : (right - at) / step);
+    }
+    filters.push([first, Float32Array.from(weights)]);
+  }
+  return filters;
+}
+
+// Kaldi "fbank" of 16 kHz samples in [-1, 1]: frames centred every 160 samples with the edges mirrored,
+// mean removed, pre-emphasis 0.97, Povey window, 512-point power spectrum, log mel energies.
+function filterbank(audio, filters) {
+  const frames = Math.floor((audio.length + 80) / 160);
+  const features = new Float32Array(frames * 80);
+  const window = Float64Array.from({ length: 400 }, (_, index) => (0.5 - 0.5 * Math.cos(2 * Math.PI * index / 399)) ** 0.85);
+  const cosine = Float64Array.from({ length: 256 }, (_, index) => Math.cos(Math.PI * index / 256));
+  const sine = Float64Array.from({ length: 256 }, (_, index) => -Math.sin(Math.PI * index / 256));
+  const reversed = new Uint16Array(512);
+  for (let index = 0; index < 512; index++) {
+    let bits = 0;
+    for (let bit = 0; bit < 9; bit++) bits |= (index >> bit & 1) << 8 - bit;
+    reversed[index] = bits;
+  }
+  const frame = new Float64Array(400);
+  const real = new Float64Array(512);
+  const imaginary = new Float64Array(512);
+  const power = new Float64Array(256);
+  for (let index = 0; index < frames; index++) {
+    let mean = 0;
+    for (let offset = 0; offset < 400; offset++) {
+      let at = index * 160 - 120 + offset;
+      while (at < 0 || at >= audio.length) at = at < 0 ? -at - 1 : 2 * audio.length - 1 - at;
+      mean += frame[offset] = audio[at];
+    }
+    mean /= 400;
+    for (let offset = 0; offset < 400; offset++) frame[offset] -= mean;
+    for (let offset = 399; offset > 0; offset--) frame[offset] -= 0.97 * frame[offset - 1];
+    frame[0] -= 0.97 * frame[0];
+    real.fill(0);
+    imaginary.fill(0);
+    for (let offset = 0; offset < 400; offset++) real[reversed[offset]] = frame[offset] * window[offset];
+    for (let size = 2; size <= 512; size *= 2) {
+      const half = size / 2;
+      const stride = 512 / size;
+      for (let start = 0; start < 512; start += size) {
+        for (let k = 0; k < half; k++) {
+          const a = start + k;
+          const b = a + half;
+          const re = real[b] * cosine[k * stride] - imaginary[b] * sine[k * stride];
+          const im = real[b] * sine[k * stride] + imaginary[b] * cosine[k * stride];
+          real[b] = real[a] - re;
+          imaginary[b] = imaginary[a] - im;
+          real[a] += re;
+          imaginary[a] += im;
+        }
+      }
+    }
+    for (let bin = 0; bin < 256; bin++) power[bin] = real[bin] * real[bin] + imaginary[bin] * imaginary[bin];
+    for (let band = 0; band < 80; band++) {
+      const [first, weights] = filters[band];
+      let energy = 0;
+      for (let k = 0; k < weights.length; k++) energy += weights[k] * power[first + k];
+      features[index * 80 + band] = Math.log(Math.max(energy, 1.1920929e-7));
+    }
+  }
+  return { features, frames };
+}
+
+// Finds the stretches of speech in a piece, as [first sample, last sample). The model was trained on single
+// utterances of a few seconds: given several at once it drops whole sentences, and the encoder's memory grows
+// with the square of the length. So the piece is cut at every pause of 0.5 s or more, and a stretch that is
+// still longer than 15 s is cut again at its quietest spot.
+function speechStretches(audio) {
+  const hop = 320;
+  const count = Math.floor(audio.length / hop);
+  if (count < 10) return [];
+  const level = new Float32Array(count);
+  for (let frame = 0; frame < count; frame++) {
+    let energy = 0;
+    for (let index = frame * hop; index < (frame + 1) * hop; index++) energy += audio[index] * audio[index];
+    level[frame] = 10 * Math.log10(energy / hop + 1e-10);
+  }
+  // Speech is whatever stands clear of the room's own noise, measured on this piece.
+  const sorted = level.slice().sort();
+  const floor = sorted[Math.floor(count * 0.1)];
+  const threshold = floor + Math.max(6, 0.3 * (sorted[Math.floor(count * 0.95)] - floor));
+  const stretches = [];
+  let open = -1;
+  let quiet = 0;
+  for (let frame = 0; frame <= count; frame++) {
+    if (frame < count && level[frame] > threshold) {
+      if (open < 0) open = frame;
+      quiet = 0;
+    } else if (open >= 0 && (++quiet >= 25 || frame === count)) {
+      const last = frame - quiet + 1;
+      // A click shorter than 0.1 s is not speech.
+      if (last - open >= 5) stretches.push([Math.max(0, open - 10), Math.min(count, last + 10)]);
+      open = -1;
+    }
+  }
+  for (let index = 0; index < stretches.length; index++) {
+    const [first, last] = stretches[index];
+    if (last - first <= 750) continue;
+    let best = first + 200;
+    for (let frame = first + 200; frame < Math.min(first + 750, last - 50); frame++) {
+      if (level[frame] + level[frame + 1] < level[best] + level[best + 1]) best = frame;
+    }
+    stretches.splice(index, 1, [first, best + 1], [best + 1, last]);
+  }
+  return stretches.map(([first, last]) => [first * hop, last * hop]);
+}
+
+// Greedy transducer search over one stretch: at each 40 ms encoder frame the joiner either stays silent
+// or emits one token, and the decoder only moves on after a token. Returns [token text, seconds].
+async function recognize(model, audio) {
+  const { ort, tokens } = model;
+  // The features follow the loudness and the model writes nothing for quiet speech, so every stretch is
+  // brought to the same peak first.
+  let peak = 0;
+  for (const sample of audio) peak = Math.max(peak, Math.abs(sample));
+  if (peak < 1e-4 || audio.length < 3200) return [];
+  const { features, frames } = filterbank(audio.map(sample => sample * 0.5 / peak), model.mel);
+  const { encoder_out: encoded } = await model.encoder.run({
+    x: new ort.Tensor("float32", features, [1, frames, 80]),
+    x_lens: new ort.Tensor("int64", BigInt64Array.of(BigInt(frames)), [1])
+  });
+  const [, length, width] = encoded.dims;
+  const context = BigInt64Array.of(-1n, 0n);
+  const predict = async () => (await model.decoder.run({ y: new ort.Tensor("int64", context, [1, 2]) })).decoder_out;
+  let predicted = await predict();
+  const heard = [];
+  for (let frame = 0; frame < length; frame++) {
+    const slice = encoded.data.subarray(frame * width, (frame + 1) * width);
+    const { logit } = await model.joiner.run({
+      encoder_out: new ort.Tensor("float32", slice, [1, width]), decoder_out: predicted
+    });
+    let best = 0;
+    for (let id = 1; id < logit.data.length; id++) if (logit.data[id] > logit.data[best]) best = id;
+    // 0 is the blank; 1 and 2 are the end and unknown marks, which carry no text.
+    if (best < 3) continue;
+    context[0] = context[1];
+    context[1] = BigInt(best);
+    predicted = await predict();
+    heard.push([tokens[best].replaceAll("\u2581", " "), frame * 0.04]);
+  }
+  return heard;
+}
+
+// The tokens of one stretch become segments: a new one after each sentence mark the model wrote. A stretch
+// already ends at a pause, so the turns stay apart even where the model wrote no full stop.
+function segmentsFrom(heard, from, to) {
+  const segments = [];
+  let current = null;
+  for (const [index, [piece, time]] of heard.entries()) {
+    if (current && piece.startsWith(" ") && /[.?!]$/u.test(current.text.trimEnd())) {
+      segments.push(current);
+      current = null;
+    }
+    current ??= { start: Math.max(from, from + time - 0.1), text: "" };
+    current.text += piece;
+    current.end = Math.min(to, from + time + 0.3, from + (heard[index + 1]?.[1] ?? Infinity));
+  }
+  if (current) segments.push(current);
+  if (segments.length) segments.at(-1).end = to;
+  return segments.map(({ start, end, text }) => ({
+    start, end: Math.max(start, end), text: text.replace(/\s+([.?!,])/gu, "$1").replace(/\s+/gu, " ").trim()
+  })).filter(segment => /[\p{L}\p{N}]/u.test(segment.text));
+}
+
 // One piece of the recording. The page has already cut it at a quiet spot.
 async function transcribePiece(model, { offset, audio }) {
-  const seconds = audio.length / 16000;
-  const output = await model(audio, {
-    language: "ko", task: "transcribe", return_timestamps: true,
-    chunk_length_s: 25, stride_length_s: 4
-  });
   const segments = [];
-  for (const chunk of output.chunks ?? []) {
-    const text = chunk.text.trim();
-    if (!text) continue;
-    const start = Math.min(seconds, chunk.timestamp[0] ?? 0);
-    const end = Math.min(seconds, chunk.timestamp[1] ?? seconds);
-    segments.push({ start: offset + start, end: offset + Math.max(start, end), text });
+  for (const [first, last] of speechStretches(audio)) {
+    const heard = await recognize(model, audio.subarray(first, last));
+    for (const segment of segmentsFrom(heard, offset + first / 16000, offset + last / 16000)) {
+      const before = segments.at(-1);
+      // A stretch the model left without a sentence mark was cut mid-sentence, at a breath: it goes on.
+      if (before && !/[.?!]$/u.test(before.text) && segment.start - before.end < 1 && segment.end - before.start < 30) {
+        before.text += " " + segment.text;
+        before.end = segment.end;
+      } else {
+        segments.push(segment);
+      }
+    }
   }
   return segments;
 }
@@ -995,16 +1256,15 @@ self.onmessage = async ({ data }) => {
       return;
     }
     status(data.cpuOnly ? 1 : 0, "브라우저 실행 환경 준비 중", { detail: data.cpuOnly ? "그래픽 처리에서 CPU 처리로 전환했어요." : undefined });
+    if (data.kind === "transcribe") {
+      speech = await loadSpeech();
+      self.postMessage({ type: "ready" });
+      return;
+    }
     const library = await import(runtime);
     library.env.allowLocalModels = false;
     library.env.useBrowserCache = true;
     library.env.backends.onnx.wasm.numThreads = 1;
-    if (data.kind === "transcribe") {
-      speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-base",
-        "27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c", "q8", "wasm", "한국어 전사");
-      self.postMessage({ type: "ready" });
-      return;
-    }
     const engine = !data.cpuOnly && await navigator.gpu?.requestAdapter().catch(() => null) ? "webgpu" : "wasm";
     let result;
     try {
@@ -3437,8 +3697,11 @@ function guessSpeakers(turns) {
   return true;
 }
 
+// The speech model writes a question mark for most questions but not all, so the ending counts too, and
+// so does a question word in a sentence that ends politely ("얼마나 줄었어요.").
 function isQuestion(text) {
-  return /[?？]|(?:나요|까요|습니까|입니까|시겠어요|주실래요)(?:[.!…]|$)/u.test(text.trim());
+  return /[?？]|(?:나요|까요|습니까|입니까|시겠어요|주실래요)(?:[.!…]|$)/u.test(text.trim())
+    || /(?:어떻게|어떤|어느|얼마나|왜|뭐|뭘|무엇|무슨|어디|언제|누가|혹시)[^.?!]*요[.!…]?$/u.test(text.trim());
 }
 
 function isSpecific(text) {
