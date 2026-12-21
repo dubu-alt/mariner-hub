@@ -1000,8 +1000,8 @@ self.onmessage = async ({ data }) => {
     library.env.useBrowserCache = true;
     library.env.backends.onnx.wasm.numThreads = 1;
     if (data.kind === "transcribe") {
-      speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-base",
-        "27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c", "q8", "wasm", "한국어 전사");
+      speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-small",
+        "36050c46d777d46dc4b5f43f6d90574fc38f8732", "q8", "wasm", "한국어 전사");
       self.postMessage({ type: "ready" });
       return;
     }
