@@ -215,23 +215,30 @@
   #jobTitle { font-size:1.25rem; letter-spacing:-.025em; font-weight:720; }
   #jobTime,.job-footer small,#progressDetail { font-size:.85rem; color:var(--job-muted); }
   #jobTime,#progressDetail { font-variant-numeric:tabular-nums; }
-  #jobSteps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; list-style:none; padding:0; margin:0 0 11px; }
-  #jobSteps li { border-top:2px solid var(--job-track); padding-top:6px; color:var(--job-muted); font-size:.84rem; }
-  #jobSteps li[data-done] { border-color:var(--job-muted); }
-  #jobSteps li[aria-current] { color:var(--job-ink); border-color:var(--job-accent); font-weight:700; }
   #statusBox[data-running] #status { font-weight:650; }
-  .job-meter { margin-top:6px; }
-  #progress { display:block; appearance:none; width:100%; height:6px; border:0; border-radius:6px; margin:0; overflow:hidden; background:var(--job-track); accent-color:var(--job-accent); }
-  #progress::-webkit-progress-bar { background:var(--job-track); }
-  #progress::-webkit-progress-value { background:var(--job-accent); border-radius:6px; }
-  #progress:indeterminate { background:var(--job-track); }
-  #progress:indeterminate::-webkit-progress-bar { background:transparent; }
-  .job-meter:has(progress:indeterminate) { position:relative; overflow:hidden; border-radius:6px; }
-  .job-meter:has(progress:indeterminate)::after { content:""; position:absolute; inset:0 auto 0 0; width:30%; background:var(--job-accent); border-radius:6px; animation:job-sweep 1.45s ease-in-out infinite alternate; }
+  /* One bar split into the job's stages; the name of the current stage rides the head of the fill.
+     After "Staged Progress Bar" by DHxWhy on 21st.dev (MIT), rebuilt without a framework. */
+  .job-stages { margin-top:10px; }
+  .stage-rail, #jobSteps { display:grid; grid-template-columns:3fr 4fr 5fr; gap:4px; }
+  .stage-rail { position:relative; padding-top:34px; }
+  .stage-seg { height:8px; border-radius:6px; background:var(--job-track); overflow:hidden; }
+  .stage-seg i { display:block; width:0; height:100%; border-radius:6px; background:var(--job-accent); }
+  .stage-seg[data-state="done"] i { width:100%; }
+  .stage-seg[data-state="busy"] i { width:30%; animation:job-sweep 1.45s ease-in-out infinite alternate; }
   @keyframes job-sweep { to { transform:translateX(235%); } }
+  .stage-head { position:absolute; top:0; left:0; padding:3px 10px; border-radius:99px; background:var(--job-ink); color:var(--job-surface); font-size:.8rem; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .stage-head::after { content:""; position:absolute; top:100%; left:calc(50% + var(--tip, 0px) - 5px); border:5px solid transparent; border-top-color:var(--job-ink); border-bottom:0; }
+  #jobSteps { list-style:none; margin:7px 0 0; padding:0; }
+  #jobSteps li { min-width:0; color:var(--job-muted); font-size:.84rem; word-break:keep-all; }
+  #jobSteps li[data-done]::before { content:"✓ "; }
+  #jobSteps li[aria-current] { color:var(--job-ink); font-weight:700; }
+  @media(prefers-reduced-motion:no-preference) {
+    .stage-seg[data-state="live"] i { transition:width .3s; }
+    .stage-head { transition:transform .3s cubic-bezier(.2,0,0,1); }
+  }
   @media(prefers-reduced-motion:reduce) {
-    .job-meter:has(progress:indeterminate)::after { animation:none; transform:translateX(115%); }
-    #progress:indeterminate, .job-boat span { animation:none !important; }
+    .stage-seg[data-state="busy"] i { animation:none; transform:translateX(115%); }
+    .job-boat span { animation:none !important; }
   }
   .job-footer { margin-top:9px; }
   #cancel { background:transparent; border-color:var(--job-line); color:var(--job-ink); min-height:44px; font-size:.83rem; }
@@ -299,8 +306,8 @@
   .segmented > [data-slide] label { z-index:1; }
   .segmented > [data-slide]:has(.slide-mark:not([hidden])) label:has(:checked) { background:none; box-shadow:none; }
   /* Lies over the option it marks, so it is blended in to keep the label readable. */
-  .stage-pick .slide-mark { z-index:1; border:2px solid var(--primary); background:var(--secondary); mix-blend-mode:multiply; }
-  .stage-pick > [data-slide]:has(.slide-mark:not([hidden])) label:has(:checked) { border-color:var(--control-line); background:var(--surface); box-shadow:none; }
+  :is(.stage-pick, .mission-cards) .slide-mark { z-index:1; border:2px solid var(--primary); background:var(--secondary); mix-blend-mode:multiply; }
+  :is(.stage-pick, .mission-cards) > [data-slide]:has(.slide-mark:not([hidden])) label:has(:checked) { border-color:var(--control-line); background:var(--surface); box-shadow:none; }
   @media(forced-colors:active) { .slide-mark { border:2px solid Highlight; } }
   .stage-pick > div { display:grid; grid-template-columns:repeat(7, minmax(0,52px)); gap:6px; }
   .mission-cards legend { margin-bottom:6px; padding:0; color:var(--muted); font-size:.9rem; font-weight:650; }
@@ -317,7 +324,7 @@
   .mission-picked { font-weight:650; }
   @media(prefers-reduced-motion:no-preference) {
     .slide-mark { transition:transform .3s cubic-bezier(.3,1.15,.5,1), width .3s cubic-bezier(.3,1.15,.5,1), height .3s cubic-bezier(.3,1.15,.5,1); }
-    .mission-pick label { transition:color .18s, background-color .18s, border-color .18s, box-shadow .18s; }
+    :is(.mission-pick, .segmented) label { transition:color .18s, background-color .18s, border-color .18s, box-shadow .18s; }
   }
   .notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:12px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-tint); }
   /* Announcement pill above the title; it opens the update log. */
@@ -402,6 +409,8 @@
     .drop[data-attached] { grid-template-columns:auto minmax(0,1fr); }
     .drop[data-attached] .file-button { grid-column:2; }
     .update-more span { display:none; }
+    /* Equal stages on a phone, so each name fits on one line. */
+    .stage-rail, #jobSteps { grid-template-columns:repeat(3, minmax(0,1fr)); }
     /* Four tracks do not fit one row on a phone. */
     .mission-pick .segmented > div { display:grid; grid-template-columns:1fr 1fr; flex:1 1 100%; }
     .mission-pick .segmented label { justify-content:center; padding-inline:6px; }
@@ -427,7 +436,7 @@
   <div class="intro">
     <button id="updatesOpen" class="update-pill" type="button" aria-haspopup="dialog">
       <span class="update-tag">새 소식</span>
-      <span>미션 고르기가 부드러워졌어요</span>
+      <span>진행 막대가 단계를 보여 줘요</span>
       <span class="update-more"><span>내역 보기 </span><i aria-hidden="true">→</i></span>
     </button>
     <h1>동료평가 리뷰 초안 쓰기</h1>
@@ -456,9 +465,16 @@
       </div>
       <span id="jobTime"></span>
     </div>
-    <ol id="jobSteps" aria-label="작업 단계" hidden><li></li><li></li><li></li></ol>
     <div id="status" role="status" aria-live="polite"></div>
-    <div id="jobMeter" class="job-meter" hidden><progress id="progress" max="100" aria-label="현재 단계 진행률"></progress></div>
+    <div id="jobStages" class="job-stages" hidden>
+      <!-- Drawn for the eye; the stage list and the progress element below say the same to a screen reader. -->
+      <div id="stageRail" class="stage-rail" aria-hidden="true">
+        <span class="stage-seg"><i></i></span><span class="stage-seg"><i></i></span><span class="stage-seg"><i></i></span>
+        <span id="stageHead" class="stage-head"></span>
+      </div>
+      <ol id="jobSteps" aria-label="작업 단계"><li></li><li></li><li></li></ol>
+      <progress id="progress" class="sr-only" max="100" aria-label="현재 단계 진행률"></progress>
+    </div>
     <div id="jobFooter" class="job-footer" hidden>
       <small id="progressDetail"></small>
       <button id="cancel" type="button">작업 취소</button>
@@ -648,17 +664,25 @@
   </section>
   <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 지울 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
-<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-20-5">
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-1">
   <div class="updates-head">
     <h2 id="updatesHeading">업데이트 내역</h2>
     <button id="updatesClose" type="button">닫기</button>
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>단계별 진행 막대</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="better">개선</span>전사와 분석이 어느 단계까지 왔는지 막대 하나로 보여 줘요.</li>
+        <li><span class="kind" data-kind="better">개선</span>지금 단계의 이름이 막대 위에서 진행을 따라가요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>미션 고르기 화면 전환</span><time datetime="2026-12-20">2026. 12. 20.</time></summary>
       <ul>
         <li><span class="kind" data-kind="better">개선</span>과정과 단계를 바꾸면 선택 표시가 미끄러지듯 옮겨 가요.</li>
         <li><span class="kind" data-kind="better">개선</span>단계와 미션 목록이 부드럽게 바뀌고, 아래 내용이 덜컥 밀리지 않아요.</li>
+        <li><span class="kind" data-kind="better">개선</span>미션 카드와 리뷰를 쓰는 사람을 고를 때도 같은 전환이 들어가요.</li>
       </ul>
     </details>
     <details class="update" name="updates">
@@ -1201,9 +1225,11 @@ function slideMark(group) {
 }
 const placeTrackMark = slideMark($("missionTrack").querySelector("div"));
 const placeStageMark = slideMark($("missionStages").querySelector("div"));
+const placeCardMark = slideMark($("missionCards").querySelector("div"));
 // Swaps what the panel shows: the old content fades out where it was, the new slides in, the height follows.
 // After "Transition Panel" by Julien Thibeaut (motion-primitives) on 21st.dev (MIT), rebuilt without a framework.
 let panelSwap = 0;
+const swapTiming = { duration: 260, easing: "cubic-bezier(.2,0,0,1)" };
 function swapMissionPanel(parts, direction, update) {
   const panel = $("missionPanel");
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
@@ -1228,7 +1254,6 @@ function swapMissionPanel(parts, direction, update) {
   update();
   const to = panel.offsetHeight;
   const run = ++panelSwap;
-  const timing = { duration: 260, easing: "cubic-bezier(.2,0,0,1)" };
   const shift = 16 * direction;
   if (ghost) {
     panel.append(ghost);
@@ -1236,11 +1261,11 @@ function swapMissionPanel(parts, direction, update) {
       .onfinish = () => ghost.remove();
   }
   for (const part of parts) {
-    if (!part.hidden) part.animate({ opacity: [0, 1], transform: [`translateX(${shift}px)`, "none"] }, timing);
+    if (!part.hidden) part.animate({ opacity: [0, 1], transform: [`translateX(${shift}px)`, "none"] }, swapTiming);
   }
   // Clipped while it moves, so content sliding in or out never widens the page.
   panel.dataset.moving = "";
-  const resize = panel.animate({ height: [`${from}px`, `${to}px`] }, timing);
+  const resize = panel.animate({ height: [`${from}px`, `${to}px`] }, swapTiming);
   resize.onfinish = resize.oncancel = () => { if (run === panelSwap) delete panel.dataset.moving; };
 }
 function renderMissionPicker() {
@@ -1272,7 +1297,9 @@ function renderMissionPicker() {
     cards.dataset.stage = stage;
     const list = missionsOf(stage);
     $("missionCourse").textContent = `${stage} · ${list[0][1].course}`;
-    cards.querySelector("div").replaceChildren(...list.map(([missionKey, mission]) => {
+    const group = cards.querySelector("div");
+    for (const label of group.querySelectorAll("label")) label.remove();
+    group.append(...list.map(([missionKey, mission]) => {
       const label = document.createElement("label");
       const code = document.createElement("b");
       const name = document.createElement("span");
@@ -1290,6 +1317,7 @@ function renderMissionPicker() {
     : stage ? "미션을 하나 골라 주세요." : "단계를 골라 주세요.";
   placeTrackMark();
   placeStageMark();
+  placeCardMark();
 }
 function chooseMission(key) {
   const select = $("missionSelect");
@@ -1438,6 +1466,7 @@ const blankDraft = () => ({ original: null, suggestion: null, text: "", note: ""
 const reviewDraft = { reviewer: blankDraft(), presenter: blankDraft() };
 const authorInputs = [...document.querySelectorAll("input[name=reviewAuthor]")];
 const reviewAuthor = () => authorInputs.find(input => input.checked).value;
+const placeAuthorMark = slideMark($("reviewAuthors").querySelector("div"));
 const hasDraft = () => authors.some(author => reviewDraft[author].original !== null);
 const staleDraft = () => authors.some(author => reviewDraft[author].stale);
 const controls = ["file", "consent", "transcribe", "demo", "missionDemo", "analyze", "quickReview"];
@@ -1474,12 +1503,49 @@ function showJobProgress({ phase, message, value, detail, loaded, total }) {
     if (index === phase) item.setAttribute("aria-current", "step");
     else item.removeAttribute("aria-current");
   });
+  // A stage that reports how far it is fills up; one that cannot sweeps back and forth.
+  $("stageRail").querySelectorAll(".stage-seg").forEach((segment, index) => {
+    segment.dataset.state = index < phase ? "done" : index > phase ? "" : measurable ? "live" : "busy";
+    segment.firstElementChild.style.width = index === phase && measurable ? `${progress.value}%` : "";
+  });
+  const stageName = $("jobSteps").children[phase]?.textContent ?? "";
+  $("stageHead").textContent = measurable ? `${stageName} ${Math.floor(progress.value)}%` : stageName;
   showStatus(message);
+  placeStageHead();
 }
+
+// Puts the stage name over the head of the fill, kept inside the bar, with its tip still on the head.
+let stageHeadAt = null;
+function placeStageHead() {
+  const rail = $("stageRail");
+  const head = $("stageHead");
+  const segment = rail.querySelector('[data-state="live"], [data-state="busy"]');
+  if (!segment || !rail.offsetWidth) return;
+  const fresh = "fresh" in head.dataset;
+  const index = [...rail.children].indexOf(segment);
+  if (fresh) stageHeadAt = null;
+  // Between two measured files of one stage the name waits where the fill last was, rather than jumping to the middle.
+  if (segment.dataset.state === "live") stageHeadAt = { index, share: $("progress").value / 100 };
+  const share = stageHeadAt?.index === index ? stageHeadAt.share : .5;
+  const at = segment.offsetLeft + segment.offsetWidth * share;
+  const half = head.offsetWidth / 2;
+  const center = Math.min(rail.offsetWidth - half, Math.max(half, at));
+  // A bar that just came on screen starts at its place instead of sliding in from the last job's.
+  if (fresh) head.style.transition = "none";
+  head.style.transform = `translateX(${center - half}px)`;
+  head.style.setProperty("--tip", `${at - center}px`);
+  if (fresh) {
+    head.getBoundingClientRect();
+    head.style.transition = "";
+    delete head.dataset.fresh;
+  }
+}
+new ResizeObserver(placeStageHead).observe($("stageRail"));
 
 function setJobVisible(visible) {
   $("statusBox").toggleAttribute("data-running", visible);
-  for (const id of ["jobHeader", "jobSteps", "jobMeter", "jobFooter"]) $(id).hidden = !visible;
+  for (const id of ["jobHeader", "jobStages", "jobFooter"]) $(id).hidden = !visible;
+  if (visible) $("stageHead").dataset.fresh = "";
 }
 
 const stepButtons = [...document.querySelectorAll(".stepper button")];
@@ -1772,6 +1838,7 @@ function updateDraftControls() {
     input.parentElement.querySelector("[data-me]").hidden = $("myRole").value !== input.value;
     input.parentElement.querySelector("[data-edited]").hidden = !draftEdited(input.value);
   }
+  placeAuthorMark();
   renderReviewChecks();
   if ($("promptBox").open) $("promptText").value = composePrompt();
 }
@@ -2109,7 +2176,15 @@ $("myRole").addEventListener("change", () => {
 for (const input of authorInputs) {
   input.addEventListener("change", () => {
     clearCopyNotice();
+    const review = $("reviewText");
+    const from = review.offsetHeight;
     showReviewDrafts();
+    if (calmMotion.matches) return;
+    // The other draft comes in from its author's side, and the editor's height follows.
+    const shift = input === authorInputs[0] ? -16 : 16;
+    review.animate({ opacity: [0, 1], transform: [`translateX(${shift}px)`, "none"] }, swapTiming);
+    const to = review.offsetHeight;
+    if (from !== to) review.animate({ height: [`${from}px`, `${to}px`] }, swapTiming);
   });
 }
 $("confirmSpeakers").addEventListener("click", () => {
