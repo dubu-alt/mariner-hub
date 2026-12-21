@@ -904,17 +904,19 @@ async function loadPipeline(library, task, model, revision, dtype, device, name)
 // revision. The three networks run on ONNX Runtime Web; the features and the search are written out below.
 const speechRuntime = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
 const speechSource = "https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/resolve/4eecf29bd7799383116985ee57ec79239dbab8b4/";
+// Silero VAD (MIT) tells speech from everything else, so the recording can be cut where nobody is talking.
+const listenerSource = "https://huggingface.co/onnx-community/silero-vad/resolve/e71cae966052b992a7eca6b17738916ce0eca4ec/";
 const speechFiles = [
-  ["encoder", "encoder-epoch-99-avg-1.int8.onnx", 70784728, "8b196d723421a0513c98ec25da2c43420c029e817f5e4a90b29ff80291c0af2b"],
-  ["decoder", "decoder-epoch-99-avg-1.int8.onnx", 2844692, "2cc8c04ea080a657c18ebc59702e6b049cef08163eba5d68ac5bf707925cb0fb"],
-  ["joiner", "joiner-epoch-99-avg-1.int8.onnx", 2581421, "eb654db1ea2cc9d63474855f65958b6059084692a9f2eb4f3812aceb1e416a20"],
-  ["tokens", "tokens.txt", 60246, "016bdf0965029263b7ad01b742366ee542ef0bef38261510e8176ff6f2e9e668"]
+  ["encoder", speechSource + "encoder-epoch-99-avg-1.int8.onnx", 70784728, "8b196d723421a0513c98ec25da2c43420c029e817f5e4a90b29ff80291c0af2b"],
+  ["decoder", speechSource + "decoder-epoch-99-avg-1.int8.onnx", 2844692, "2cc8c04ea080a657c18ebc59702e6b049cef08163eba5d68ac5bf707925cb0fb"],
+  ["joiner", speechSource + "joiner-epoch-99-avg-1.int8.onnx", 2581421, "eb654db1ea2cc9d63474855f65958b6059084692a9f2eb4f3812aceb1e416a20"],
+  ["tokens", speechSource + "tokens.txt", 60246, "016bdf0965029263b7ad01b742366ee542ef0bef38261510e8176ff6f2e9e668"],
+  ["listener", listenerSource + "onnx/model.onnx", 2243022, "a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808"]
 ];
 
 // Downloads one model file, or takes it from the browser's cache. A file that does not match its
 // checksum is refused, so a changed download cannot reach the runtime.
-async function modelFile([, name, size, checksum], progress) {
-  const url = speechSource + name;
+async function modelFile([, url, size, checksum], progress) {
   const cache = await self.caches?.open("mariner-speech-model").catch(() => null);
   const stored = await cache?.match(url);
   if (stored) {
@@ -972,7 +974,8 @@ async function loadSpeech() {
   }
   return {
     ort, tokens, mel: melFilters(),
-    encoder: await session(got.encoder), decoder: await session(got.decoder), joiner: await session(got.joiner)
+    encoder: await session(got.encoder), decoder: await session(got.decoder), joiner: await session(got.joiner),
+    listener: await session(got.listener)
   };
 }
 
@@ -1059,44 +1062,47 @@ function filterbank(audio, filters) {
   return { features, frames };
 }
 
-// Finds the stretches of speech in a piece, as [first sample, last sample). The model was trained on single
-// utterances of a few seconds: given several at once it drops whole sentences, and the encoder's memory grows
-// with the square of the length. So the piece is cut at every pause of 0.5 s or more, and a stretch that is
-// still longer than 15 s is cut again at its quietest spot.
-function speechStretches(audio) {
-  const hop = 320;
+// Finds the stretches of speech in a piece, as [first sample, last sample). The speech model was trained on
+// single utterances of a few seconds: given several at once it drops whole sentences, and the encoder's
+// memory grows with the square of the length. So the piece is cut wherever nobody speaks for half a second,
+// and a stretch that is still longer than 15 s is cut again where speech is least likely.
+async function speechStretches(model, audio) {
+  const { ort } = model;
+  const hop = 512;
   const count = Math.floor(audio.length / hop);
-  if (count < 10) return [];
-  const level = new Float32Array(count);
+  // The listener hears 32 ms at a time, with the 4 ms before it, and carries its state along.
+  const speaking = new Float32Array(count);
+  const heard = new Float32Array(hop + 64);
+  const rate = new ort.Tensor("int64", BigInt64Array.of(16000n), []);
+  let state = new ort.Tensor("float32", new Float32Array(256), [2, 1, 128]);
   for (let frame = 0; frame < count; frame++) {
-    let energy = 0;
-    for (let index = frame * hop; index < (frame + 1) * hop; index++) energy += audio[index] * audio[index];
-    level[frame] = 10 * Math.log10(energy / hop + 1e-10);
+    heard.copyWithin(0, hop);
+    heard.set(audio.subarray(frame * hop, (frame + 1) * hop), 64);
+    const result = await model.listener.run({ input: new ort.Tensor("float32", heard, [1, hop + 64]), state, sr: rate });
+    state = result.stateN;
+    speaking[frame] = result.output.data[0];
   }
-  // Speech is whatever stands clear of the room's own noise, measured on this piece.
-  const sorted = level.slice().sort();
-  const floor = sorted[Math.floor(count * 0.1)];
-  const threshold = floor + Math.max(6, 0.3 * (sorted[Math.floor(count * 0.95)] - floor));
   const stretches = [];
   let open = -1;
   let quiet = 0;
   for (let frame = 0; frame <= count; frame++) {
-    if (frame < count && level[frame] > threshold) {
+    // Speech starts when it is likelier than not, and lasts until it has been unlikely for half a second.
+    if (frame < count && speaking[frame] >= (open < 0 ? 0.5 : 0.35)) {
       if (open < 0) open = frame;
       quiet = 0;
-    } else if (open >= 0 && (++quiet >= 25 || frame === count)) {
+    } else if (open >= 0 && (++quiet >= 16 || frame === count)) {
       const last = frame - quiet + 1;
-      // A click shorter than 0.1 s is not speech.
-      if (last - open >= 5) stretches.push([Math.max(0, open - 10), Math.min(count, last + 10)]);
+      // Anything shorter than an eighth of a second is not a word.
+      if (last - open >= 4) stretches.push([Math.max(0, open - 6), Math.min(count, last + 6)]);
       open = -1;
     }
   }
   for (let index = 0; index < stretches.length; index++) {
     const [first, last] = stretches[index];
-    if (last - first <= 750) continue;
-    let best = first + 200;
-    for (let frame = first + 200; frame < Math.min(first + 750, last - 50); frame++) {
-      if (level[frame] + level[frame + 1] < level[best] + level[best + 1]) best = frame;
+    if (last - first <= 470) continue;
+    let best = first + 125;
+    for (let frame = first + 125; frame < Math.min(first + 470, last - 30); frame++) {
+      if (speaking[frame] < speaking[best]) best = frame;
     }
     stretches.splice(index, 1, [first, best + 1], [best + 1, last]);
   }
@@ -1163,7 +1169,7 @@ function segmentsFrom(heard, from, to) {
 // One piece of the recording. The page has already cut it at a quiet spot.
 async function transcribePiece(model, { offset, audio }) {
   const segments = [];
-  for (const [first, last] of speechStretches(audio)) {
+  for (const [first, last] of await speechStretches(model, audio)) {
     const heard = await recognize(model, audio.subarray(first, last));
     for (const segment of segmentsFrom(heard, offset + first / 16000, offset + last / 16000)) {
       const before = segments.at(-1);
