@@ -1,8 +1,10 @@
-// 헤드리스 Chromium에서 peer-review/index.html의 워커로 시험 음원의 구간마다 목소리 지문을 뽑아 JSON으로 남긴다.
+// 헤드리스 Chromium에서 peer-review/index.html의 워커로 시험 음원의 구간마다 목소리를 듣고(지문, 목소리가
+// 바뀌는 곳) 그 결과를 JSON으로 남긴다.
 //
 // 쓰기: node prints.mjs <index.html> <node_modules 폴더> <모델 보관 폴더> <나갈 폴더> <음원.wav>...
 //
-// 음원 옆의 <이름>.truth.json(구간의 start, end)을 그대로 구간으로 쓴다. 전사는 하지 않는다.
+// 음원 옆의 <이름>.truth.json을 읽는다. make_pairs.py가 만든 것이면 정답 구간을 그대로 구간으로 쓰고,
+// spans.mjs가 만든 것이면 그 안의 전사 구간을 쓴다. 전사는 하지 않는다.
 // cdn.jsdelivr.net은 node_modules에서, huggingface.co의 모델 파일은 보관 폴더에서 내어 준다.
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
@@ -55,7 +57,9 @@ page.on("pageerror", error => console.error(String(error)));
 await page.goto(origin);
 for (const audio of audios) {
   const name = basename(audio).replace(/\.wav$/u, "");
-  const truth = JSON.parse(readFileSync(audio.replace(/\.wav$/u, ".truth.json"), "utf8"));
+  const given = JSON.parse(readFileSync(audio.replace(/\.wav$/u, ".truth.json"), "utf8"));
+  const timeline = given.timeline ?? given;
+  const truth = given.segments ?? given;
   const result = await page.evaluate(async ({ source, file, truth }) => {
     const bytes = await (await fetch(file)).arrayBuffer();
     const decoded = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(bytes);
@@ -63,7 +67,7 @@ for (const audio of audios) {
     const spans = truth.map(({ start, end }) => [Math.round(start * 16000), Math.min(audio.length, Math.round(end * 16000))]);
     const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     const began = performance.now();
-    const prints = await new Promise((done, fail) => {
+    const heard = await new Promise((done, fail) => {
       const worker = new Worker(url);
       worker.onmessage = ({ data }) => {
         if (data.type === "result") { worker.terminate(); done(data.result); }
@@ -72,11 +76,12 @@ for (const audio of audios) {
       worker.onerror = event => fail(new Error(event.message));
       worker.postMessage({ kind: "voices", audio, spans });
     });
-    return { seconds: (performance.now() - began) / 1000, audioSeconds: audio.length / 16000,
-      prints: prints.map(print => Array.from(print, value => Math.round(value * 1e5) / 1e5)) };
+    const plain = print => print && Array.from(print, value => Math.round(value * 1e5) / 1e5);
+    return { seconds: (performance.now() - began) / 1000, audioSeconds: audio.length / 16000, spans,
+      heard: heard.map(one => ({ print: plain(one.print ?? null), parts: one.parts?.map(part => ({ ...part, print: plain(part.print) })) })) };
   }, { source: worker, file: "/" + basename(audio), truth });
-  writeFileSync(join(outDir, `${name}.prints.json`), JSON.stringify({ ...result, truth }));
-  console.log(`${name}: ${truth.length}개 구간, 음원 ${result.audioSeconds.toFixed(0)}초를 ${result.seconds.toFixed(1)}초에, ${result.prints[0].length}차원`);
+  writeFileSync(join(outDir, `${name}.prints.json`), JSON.stringify({ ...result, segments: truth, timeline }));
+  console.log(`${name}: ${truth.length}개 구간, 음원 ${result.audioSeconds.toFixed(0)}초를 ${result.seconds.toFixed(1)}초에, 목소리가 여럿 들린 구간 ${result.heard.filter(one => one.parts).length}개`);
 }
 await browser.close();
 server.close();

@@ -993,24 +993,67 @@ score는 1~5의 정수입니다. 1 미흡, 3 적절, 5 탁월. id와 score만 �
   }
 }
 
-// One voice print for each span of the recording, for telling the two speakers apart by their voices.
+// What the voices in each span of the recording sound like: a voice print of the span, or, where more
+// than one voice is heard inside it, its parts with a print each.
 async function voicePrints(library, audio, spans) {
-  const id = "onnx-community/wespeaker-voxceleb-resnet34-LM";
-  const revision = "6a61a1833ff2583aabeba044f5c8221f00b67ceb";
-  status(2, "목소리 구분 준비 중", { detail: "처음 실행할 때 작은 모델을 하나 더 내려받아요." });
-  const processor = await library.AutoProcessor.from_pretrained(id, { revision });
-  const model = await library.AutoModel.from_pretrained(id, { revision, dtype: "fp32", device: "wasm" });
-  const prints = [];
+  const rate = 16000;
+  status(2, "목소리 구분 준비 중", { detail: "처음 실행할 때 작은 모델 두 개를 더 내려받아요." });
+  const load = async (kind, id, revision) => [
+    await library.AutoProcessor.from_pretrained(id, { revision }),
+    await kind.from_pretrained(id, { revision, dtype: "fp32", device: "wasm" })
+  ];
+  const [printer, voice] = await load(library.AutoModel,
+    "onnx-community/wespeaker-voxceleb-resnet34-LM", "6a61a1833ff2583aabeba044f5c8221f00b67ceb");
+  const [framer, turns] = await load(library.AutoModelForAudioFrameClassification,
+    "onnx-community/pyannote-segmentation-3.0", "733a93b6473d019a773298e08cefa686894b1854");
+  const print = async (from, to) => {
+    // The middle eight seconds of a long stretch are enough to know the voice by.
+    const spare = Math.max(0, to - from - 8 * rate) >> 1;
+    if (to - from < 0.4 * rate) return null;
+    const output = await voice(await printer(audio.subarray(from + spare, to - spare)));
+    return Float32Array.from(Object.values(output)[0].data);
+  };
+  // The stretches of a span in which one voice speaks. The model hears ten seconds at a time and numbers
+  // the voices anew each time, so a stretch never runs from one hearing into the next. It hears a second
+  // beyond each end of the span, and a long span in hearings that overlap by half, each trusted only for
+  // its middle, so that a change of voice is not judged from the edge of a hearing.
+  const stretches = async (from, to) => {
+    const found = [];
+    const [first, last] = [Math.max(0, from - rate), Math.min(audio.length, to + rate)];
+    const size = Math.min(10 * rate, last - first);
+    let done = from;
+    for (let at = first; ; at = Math.min(at + 5 * rate, last - size)) {
+      const owned = [done, at + size === last ? to : at + 7.5 * rate];
+      done = owned[1];
+      const { logits } = await turns(await framer(audio.subarray(at, at + size)));
+      for (const run of framer.post_process_speaker_diarization(logits, size)[0]) {
+        // 0 is silence, and 4 to 6 are two voices at once.
+        if (run.id < 1 || run.id > 3) continue;
+        const start = Math.max(owned[0], at + Math.round(run.start * rate));
+        const stop = Math.min(owned[1], at + Math.round(run.end * rate));
+        if (stop - start < 0.3 * rate) continue;
+        const before = found.at(-1);
+        if (before?.hearing === at && before.voice === run.id) before.to = stop;
+        else found.push({ from: start, to: stop, voice: run.id, hearing: at });
+      }
+      if (at + size === last) break;
+    }
+    return found;
+  };
+  const heard = [];
   try {
-    for (const [index, [start, end]] of spans.entries()) {
-      const output = await model(await processor(audio.subarray(start, end)));
-      prints.push(Float32Array.from(Object.values(output)[0].data));
+    for (const [index, [from, to]] of spans.entries()) {
+      const parts = to - from >= 2 * rate ? await stretches(from, to) : [];
+      const one = parts.length > 1 ? { parts: [] } : { print: await print(from, to) };
+      for (const part of one.parts ? parts : []) one.parts.push({ from: part.from, to: part.to, print: await print(part.from, part.to) });
+      heard.push(one);
       status(2, "목소리 구분 중", { value: 100 * (index + 1) / spans.length, detail: `${index + 1} / ${spans.length}개 구간` });
     }
   } finally {
-    await model.dispose();
+    await voice.dispose();
+    await turns.dispose();
   }
-  return prints;
+  return heard;
 }
 
 // The speech model stays loaded between pieces; the page hands them out one at a time.
@@ -3046,27 +3089,94 @@ function transcribeInPieces(pcm) {
   });
 }
 
-// Tells the two voices of the recording apart, one print for each segment. The recording is handed over
-// to the worker. When this fails the speakers are still guessed from the words, so only a cancel is passed on.
-async function hearVoices(pcm, segments) {
+// Cuts a segment's words where the voice changes. Each share tells how far through the words a change
+// falls; the cut goes to the nearest gap between words, and rather to one that ends a sentence or where
+// the speech model itself had ended a segment (`breaks`, counted in letters).
+function cutWords(text, shares, breaks = []) {
+  const words = text.trim().split(/\s+/u);
+  const sizes = words.map(lettersIn);
+  const total = sizes.reduce((sum, size) => sum + size, 0) || 1;
+  const pieces = [];
+  let from = 0;
+  for (const share of shares) {
+    let best = -1;
+    let least = Infinity;
+    let before = sizes.slice(0, from + 1).reduce((sum, size) => sum + size, 0);
+    for (let gap = from + 1; gap < words.length; before += sizes[gap++]) {
+      const closes = breaks.includes(before) || /(?:[.?!…]|요|다|죠|까)$/u.test(words[gap - 1].replace(/["'”’)]+$/u, ""));
+      const cost = Math.abs(before / total - share) - (closes ? 0.12 : 0);
+      if (cost < least) [best, least] = [gap, cost];
+    }
+    if (best < 0) return null;
+    pieces.push(words.slice(from, best).join(" "));
+    from = best;
+  }
+  pieces.push(words.slice(from).join(" "));
+  return pieces;
+}
+
+// Puts what the worker heard together: the voice prints are split in two groups, and a segment in which
+// the voice changes from one group to the other is cut there. Returns the segments, and for each of them
+// its voice group and how clearly it belongs there. Without two voices the segments come back as they were.
+function sortVoices(segments, spans, heard) {
   const rate = 16000;
-  const spans = segments.map(({ start, end }) => {
-    const from = Math.max(0, Math.round(start * rate));
-    const to = Math.min(pcm.length, Math.round(end * rate));
-    // The middle eight seconds of a long segment are enough to know the voice by.
-    const spare = Math.max(0, to - from - 8 * rate) >> 1;
-    return [from + spare, to - spare];
+  const items = heard.flatMap((one, index) =>
+    (one.parts ?? [{ from: spans[index][0], to: spans[index][1], print: one.print }]).map(part => ({ ...part, index })));
+  const split = splitVoices(items.map(item => item.print), items.map(item => item.to - item.from >= 1.5 * rate));
+  if (!split || split.apart < 0.25) return { segments, voices: null };
+  items.forEach((item, at) => Object.assign(item, { group: split.groups[at], margin: split.margins[at] }));
+  const voices = { apart: split.apart, groups: [], margins: [] };
+  const sorted = [];
+  const keep = (segment, { group = null, margin = 0 } = {}) => {
+    sorted.push(segment);
+    voices.groups.push(group);
+    voices.margins.push(margin);
+  };
+  segments.forEach((segment, index) => {
+    const parts = items.filter(item => item.index === index);
+    // Stretches of the same clear voice run together; one whose voice is unclear decides nothing.
+    const runs = [];
+    for (const part of parts.filter(part => part.group !== null && part.margin >= 0.15)) {
+      const last = runs.at(-1);
+      if (last?.group === part.group) Object.assign(last, { to: part.to, margin: Math.max(last.margin, part.margin) });
+      else runs.push({ ...part });
+    }
+    const speech = (from, to) => parts.reduce((sum, part) => sum + Math.max(0, Math.min(to, part.to) - Math.max(from, part.from)), 0);
+    const cuts = runs.slice(1).map((run, at) => (runs[at].to + run.from) / 2);
+    // How far through the words a moment falls: by the share of speech before it, between the two nearest
+    // places where the time of a letter is known.
+    const total = lettersIn(segment.text) || 1;
+    const known = [{ at: segment.start, letters: 0 }, ...segment.marks ?? [], { at: segment.end, letters: total }];
+    const through = cut => {
+      const next = Math.max(1, known.findIndex((mark, at) => at && mark.at * rate >= cut));
+      const [since, until] = [known[next - 1], known[next]];
+      const share = speech(since.at * rate, cut) / (speech(since.at * rate, until.at * rate) || 1);
+      return (since.letters + Math.min(1, share) * (until.letters - since.letters)) / total;
+    };
+    const words = cuts.length ? cutWords(segment.text, cuts.map(through), known.map(mark => mark.letters)) : null;
+    if (!words?.every(Boolean)) {
+      // Not cut: the segment has the voice of its longest clear stretch.
+      keep(segment, runs.reduce((long, run) => !long || run.to - run.from > long.to - long.from ? run : long, null) ?? parts[0]);
+      return;
+    }
+    const edges = [segment.start, ...cuts.map(cut => cut / rate), segment.end];
+    words.forEach((text, at) => keep({ ...segment, text, start: edges[at], end: edges[at + 1], marks: undefined }, runs[at]));
   });
-  const usable = spans.map(([from, to]) => to - from >= 0.4 * rate);
+  return { segments: sorted, voices };
+}
+
+// Listens to the voices of the recording, which is handed over to the worker. When this fails the speakers
+// are still guessed from the words, so only a cancel is passed on.
+async function hearVoices(pcm, segments) {
+  const spans = segments.map(({ start, end }) =>
+    [Math.max(0, Math.round(start * 16000)), Math.min(pcm.length, Math.round(end * 16000))]);
   try {
-    const found = await runWorker({ kind: "voices", audio: pcm, spans: spans.filter((_, index) => usable[index]) }, [pcm.buffer]);
-    if (!found) return null;
-    let next = 0;
-    return splitVoices(usable.map(use => use ? found[next++] : null), spans.map(([from, to]) => to - from >= 1.5 * rate));
+    const heard = await runWorker({ kind: "voices", audio: pcm, spans }, [pcm.buffer]);
+    return heard ? sortVoices(segments, spans, heard) : { segments, voices: null };
   } catch (error) {
     if (error.name === "AbortError") throw error;
     console.warn("목소리 구분을 건너뜀:", error);
-    return null;
+    return { segments, voices: null };
   }
 }
 
@@ -3399,6 +3509,8 @@ function cleanRepeats(segments) {
 
 // The speech model ends a segment where its window or a breath falls, which can be mid-sentence. A segment
 // that stops on a connective is joined to the next, so a question is read whole when speakers are guessed.
+const lettersIn = text => text.replace(/[^\p{L}\p{N}]/gu, "").length;
+
 function joinBrokenSentences(segments) {
   const open = text => !/[.?!…？！]["'”’)]*$/u.test(text.trim())
     && !/(?:요|다|죠|까)$/u.test(text.replace(/[^\p{L}\p{N}]+$/u, ""));
@@ -3409,6 +3521,8 @@ function joinBrokenSentences(segments) {
         && previous.text.length + segment.text.length <= 200) {
       joined[joined.length - 1] = {
         ...previous, text: `${previous.text.trim()} ${segment.text.trim()}`, end: segment.end,
+        // Where the two met, in time and in letters, for cutting the words if the voice changes inside.
+        marks: [...previous.marks ?? [], { at: (previous.end + segment.start) / 2, letters: lettersIn(previous.text) }],
         ...(previous.repeated || segment.repeated ? { repeated: true } : {})
       };
     } else {
@@ -3519,10 +3633,10 @@ $("transcribe").addEventListener("click", () => {
     const began = performance.now();
     const pcm = await decodeAudio(file);
     if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
-    const result = joinBrokenSentences(cleanRepeats((await transcribeInPieces(pcm)).segments));
-    if (!result.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
+    const written = joinBrokenSentences(cleanRepeats((await transcribeInPieces(pcm)).segments));
+    if (!written.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
     const length = pcm.length / 16000;
-    const voices = await hearVoices(pcm, result);
+    const { segments: result, voices } = await hearVoices(pcm, written);
     // Shown with the result, so how fast this device transcribes can be told from the screen.
     const pace = ` 녹음 ${spoken(length)}를 ${spoken((performance.now() - began) / 1000)} 만에 전사했어요.`;
     return () => {
@@ -3533,7 +3647,7 @@ $("transcribe").addEventListener("click", () => {
       });
       state.audioUrl = URL.createObjectURL(file);
       loadPlayer(state.audioUrl);
-      const turns = result.map(turn => ({ ...correctTranscribedTerms(turn), role: "" }));
+      const turns = result.map(({ marks, ...turn }) => ({ ...correctTranscribedTerms(turn), role: "" }));
       const corrected = turns.filter(turn => turn.originalText).length;
       const looped = turns.filter(turn => turn.repeated).length;
       const note = pace
