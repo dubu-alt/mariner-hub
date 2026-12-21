@@ -40,7 +40,7 @@ function updateControls() {
   byId("used").disabled = updatingNote;
   byId("selected-source").hidden = !selected;
   byId("source-text").textContent = selected ? speakers[selected.speaker] + " · " + selected.text : "";
-  save.textContent = selected && isSample ? "예시로 저장" : "다음 통화에 쓰기";
+  save.textContent = selected && isSample ? "예시로 저장" : "다음 대화에 쓰기";
 }
 
 function confirmNewConversation() {
@@ -166,7 +166,7 @@ async function refreshHistory() {
   try {
     const { notes, next } = await readNotes(storage);
     activeNote = next;
-    byId("next-sentence").textContent = next?.sentence ?? "다음 통화에서 꺼내 쓸 문장을 아래에 남겨 보세요.";
+    byId("next-sentence").textContent = next?.sentence ?? "다음 대화에서 꺼내 쓸 문장을 아래에 남겨 보세요.";
     byId("next-context").hidden = !next?.quote;
     byId("next-context").open = false;
     byId("next-quote").textContent = next?.quote ? speakers[next.speaker] + " · " + next.quote : "";
@@ -195,7 +195,7 @@ async function refreshHistory() {
         const reuse = document.createElement("button");
         reuse.type = "button";
         reuse.className = "text-button";
-        reuse.textContent = "다음 통화에 고르기";
+        reuse.textContent = "다음 대화에 고르기";
         reuse.addEventListener("click", async () => {
           if (updatingNote) return;
           await updateNextNote(() => chooseNextNote(storage, note.key));

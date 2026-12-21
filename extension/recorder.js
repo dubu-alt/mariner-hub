@@ -7,7 +7,8 @@ const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const recorderTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
 // Same ceiling as the web app, which reads at most 60 minutes.
 const recordLimit = 3590;
-const session = { seconds: null, file: null, silent: false };
+const session = { seconds: null, file: null, silent: false, paused: false };
+const liveNote = "다른 탭을 봐도 녹음은 계속돼요. 이 창을 닫으면 녹음이 사라져요.";
 
 function show(state, label, note) {
   root.dataset.state = state;
@@ -17,8 +18,11 @@ function show(state, label, note) {
   byId("resend").hidden = byId("download").hidden = !kept;
   byId("close").hidden = !kept && state !== "error";
   const live = state === "recording" || state === "silent";
-  void chrome.action.setBadgeText({ text: live ? "REC" : "" });
-  if (live) void chrome.action.setBadgeBackgroundColor({ color: "#c2412d" });
+  const paused = state === "paused";
+  byId("pause").textContent = paused ? "이어서 녹음" : "일시정지";
+  // The toolbar icon tells recording from paused without opening this window.
+  void chrome.action.setBadgeText({ text: live ? "REC" : paused ? "II" : "" });
+  if (live || paused) void chrome.action.setBadgeBackgroundColor({ color: live ? "#ad4825" : "#7a5a00" });
 }
 
 function warnBeforeClosing(event) {
@@ -96,26 +100,28 @@ async function start() {
   const animate = time => {
     if (recorder.state === "inactive") return;
     requestAnimationFrame(animate);
-    if (calmMotion.matches) return;
+    if (calmMotion.matches || session.paused) return;
     const push = time - pushedAt >= 70;
     if (push) pushedAt = time;
     wave(push);
   };
   requestAnimationFrame(animate);
-  session.startedAt = session.lastHeard = performance.now();
+  session.resumedAt = session.lastHeard = performance.now();
+  session.banked = 0;
   session.seconds = 0;
   session.ticker = setInterval(() => {
+    if (session.paused) return;
     if (calmMotion.matches) wave(true);
     analyser.getFloatTimeDomainData(samples);
     const now = performance.now();
     if (samples.some(sample => Math.abs(sample) > 0.02)) session.lastHeard = now;
-    session.seconds = (now - session.startedAt) / 1000;
+    session.seconds = recorded();
     byId("time").textContent = clock(session.seconds);
     const silent = now - session.lastHeard > 5000;
     if (silent !== session.silent) {
       session.silent = silent;
       show(silent ? "silent" : "recording", silent ? "소리가 들리지 않아요" : "녹음 중",
-        silent ? "입력 장치와 음량을 확인해 주세요." : "다른 탭을 봐도 녹음은 계속돼요. 이 창을 닫으면 녹음이 사라져요.");
+        silent ? "입력 장치와 음량을 확인해 주세요." : liveNote);
     }
     if (session.seconds >= recordLimit) stop();
   }, 200);
@@ -123,11 +129,34 @@ async function start() {
   recorder.start(1000);
 }
 
+// Only the time actually recorded counts: paused stretches are left out of the file and of the clock.
+const recorded = () => (session.banked + (session.paused ? 0 : performance.now() - session.resumedAt)) / 1000;
+
 function stop() {
   const recorder = session.recorder;
   if (!recorder || recorder.state === "inactive") return;
-  session.seconds = (performance.now() - session.startedAt) / 1000;
+  session.seconds = recorded();
   recorder.stop();
+}
+
+function togglePause() {
+  const recorder = session.recorder;
+  if (!recorder || recorder.state === "inactive") return;
+  const now = performance.now();
+  if (recorder.state === "recording") {
+    recorder.pause();
+    session.banked += now - session.resumedAt;
+    session.paused = true;
+    session.seconds = recorded();
+    show("paused", "일시정지됨", "멈춘 동안은 녹음에 담기지 않아요. 이 창을 닫으면 녹음이 사라져요.");
+  } else {
+    recorder.resume();
+    session.resumedAt = session.lastHeard = now;
+    session.paused = session.silent = false;
+    show("recording", "녹음 중", liveNote);
+  }
+  // The microphone track is switched off while paused, so nothing is picked up in between.
+  for (const track of session.stream.getTracks()) track.enabled = !session.paused;
 }
 
 async function finish(chunks) {
@@ -222,6 +251,7 @@ async function closeWindow() {
 }
 
 byId("stop").addEventListener("click", stop);
+byId("pause").addEventListener("click", togglePause);
 byId("resend").addEventListener("click", () => void deliver());
 byId("close").addEventListener("click", () => {
   if (root.dataset.state !== "undelivered" ||
@@ -233,13 +263,17 @@ window.addEventListener("pagehide", () => {
   void chrome.action.setBadgeText({ text: "" });
 });
 
-// The toolbar popup asks this window what is going on and can end or surface the recording.
+// The toolbar popup asks this window what is going on and can pause, end or surface the recording.
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type === "recorder-status") {
     respond({ state: root.dataset.state, label: byId("label").textContent, seconds: session.seconds });
   }
   if (message?.type === "recorder-stop") {
     stop();
+    respond(true);
+  }
+  if (message?.type === "recorder-pause") {
+    togglePause();
     respond(true);
   }
   if (message?.type === "recorder-focus") {

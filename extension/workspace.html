@@ -14,18 +14,18 @@
     </header>
 
     <section class="panel next" aria-labelledby="next-title">
-      <h2 id="next-title">이번 통화에서 써볼 문장</h2>
+      <h2 id="next-title">이번 대화에서 써볼 문장</h2>
       <p id="next-sentence" aria-live="polite">저장한 문장을 불러오고 있어요.</p>
       <details id="next-context" hidden>
         <summary>참고한 발언</summary>
         <blockquote id="next-quote"></blockquote>
       </details>
-      <button type="button" id="used" class="secondary" hidden>이번 통화에서 써봤어요</button>
+      <button type="button" id="used" class="secondary" hidden>이번 대화에서 써봤어요</button>
       <p id="next-status" role="status"></p>
     </section>
 
     <section class="panel" aria-labelledby="draft-title">
-      <h2 id="draft-title">다음 통화 준비</h2>
+      <h2 id="draft-title">다음 대화 준비</h2>
       <form id="save-form">
         <label for="sentence">다음에 써볼 문장</label>
         <p id="sentence-hint">웹에서 복사한 연습 문장을 붙여넣거나 직접 입력해요. 최대 240자까지 저장할 수 있어요.</p>
@@ -34,11 +34,11 @@
           <p id="source-text"></p>
           <button type="button" class="text-button" id="clear-source">발언 첨부 해제</button>
         </div>
-        <button type="submit" id="save">다음 통화에 쓰기</button>
+        <button type="submit" id="save">다음 대화에 쓰기</button>
         <p id="save-status" role="status"></p>
       </form>
       <details id="capture">
-        <summary>통화에서 참고할 발언 고르기</summary>
+        <summary>대화에서 참고할 발언 고르기</summary>
         <p>1:1 통화에서 내 마이크는 ‘나’, 통화 탭 소리는 ‘상대’로 받아써요.</p>
         <div class="actions">
           <label class="language">전사 언어
@@ -50,7 +50,7 @@
           <button type="button" id="prepare" class="secondary">언어 준비</button>
         </div>
         <p id="language-status" role="status"></p>
-        <label class="consent"><input id="consent" type="checkbox"> 통화 참여자 모두가 전사와 선택한 발언의 저장에 동의했어요.</label>
+        <label class="consent"><input id="consent" type="checkbox"> 대화 참여자 모두가 전사와 선택한 발언의 저장에 동의했어요.</label>
         <div class="actions">
           <button type="button" id="start" disabled>전사 시작</button>
           <button type="button" id="stop" class="secondary" disabled>전사 끝내기</button>

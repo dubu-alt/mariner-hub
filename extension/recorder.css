@@ -3,7 +3,7 @@
   /* A share of the browser's own text size, so the reader's setting carries through. */
   font: 93.75%/1.5 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --surface: #0b304b; --ink: #f2fbff; --muted: #bcd8e9; --line: #7199b1; --accent: #87e2ef;
-  --record: #ff6a5c; --wait: #ffc857;
+  --record: #ff6a5c; --wait: #ffc857; --stop: #ad4825;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -17,7 +17,7 @@ button.solid:active:not(:disabled) { background: #fff; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 a { color: var(--accent); text-underline-offset: 3px; }
 .recorder .actions a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
-.stop-mark, .start-mark { display: inline-block; width: 11px; height: 11px; margin-inline-end: 7px; background: #c2412d; }
+.stop-mark, .start-mark { display: inline-block; width: 11px; height: 11px; margin-inline-end: 7px; background: var(--stop); }
 .stop-mark { border-radius: 3px; }
 .start-mark { border-radius: 50%; }
 .dot { position: relative; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--record); }
@@ -25,6 +25,9 @@ a { color: var(--accent); text-underline-offset: 3px; }
 [data-state="recording"] .dot::after { animation: ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
 [data-state="waiting"] .dot, [data-state="sending"] .dot { background: var(--wait); animation: breathe 1.2s ease-in-out infinite alternate; }
 [data-state="silent"] .dot, [data-state="undelivered"] .dot, [data-state="error"] .dot { background: transparent; box-shadow: inset 0 0 0 2px var(--wait); }
+/* Paused: the dot becomes two bars. */
+[data-state="paused"] .dot { border-radius: 0; background: none; border-inline: 3px solid var(--wait); }
+[data-state="paused"] .dot::after { display: none; }
 [data-state="sent"] .dot { background: var(--accent); animation: pop .3s cubic-bezier(0, 0, .2, 1); }
 @keyframes ping { 70%, 100% { transform: scale(2.8); opacity: 0; } }
 @keyframes breathe { to { opacity: .35; } }
@@ -37,7 +40,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 #time { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.05rem; }
 #wave { display: block; width: 100%; height: 46px; }
 .recorder .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.recorder:is([data-state="waiting"], [data-state="sending"], [data-state="sent"], [data-state="undelivered"], [data-state="error"]) :is(#wave, #stop) { display: none; }
+.recorder:is([data-state="waiting"], [data-state="sending"], [data-state="sent"], [data-state="undelivered"], [data-state="error"]) :is(#wave, #stop, #pause) { display: none; }
 .recorder:is([data-state="waiting"], [data-state="error"]) #time { display: none; }
 
 /* Toolbar popup */

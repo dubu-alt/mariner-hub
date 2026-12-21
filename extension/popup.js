@@ -18,7 +18,9 @@ async function render() {
   byId("liveBox").dataset.state = status.state;
   byId("liveLabel").textContent = status.label;
   byId("liveTime").textContent = status.seconds === null ? "" : clock(status.seconds);
-  byId("stop").hidden = status.state !== "recording" && status.state !== "silent";
+  const paused = status.state === "paused";
+  byId("stop").hidden = byId("pause").hidden = !paused && status.state !== "recording" && status.state !== "silent";
+  byId("pause").textContent = paused ? "이어서 녹음" : "일시정지";
 }
 
 byId("consent").addEventListener("change", () => {
@@ -38,6 +40,10 @@ byId("start").addEventListener("click", async () => {
 });
 byId("stop").addEventListener("click", async () => {
   await chrome.runtime.sendMessage({ type: "recorder-stop" }).catch(() => null);
+  void render();
+});
+byId("pause").addEventListener("click", async () => {
+  await chrome.runtime.sendMessage({ type: "recorder-pause" }).catch(() => null);
   void render();
 });
 byId("show").addEventListener("click", () => {

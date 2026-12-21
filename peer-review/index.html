@@ -17,6 +17,12 @@
     --job-surface:#0b304b; --job-ink:#f2fbff; --job-muted:#bcd8e9; --job-line:#7199b1;
     --job-accent:#87e2ef; --job-track:#3a6078; --job-shadow:#0b304b30;
     --error-bg:#fdf0e9; --error-border:#ad4825;
+    --record:#ff6a5c; --record-wait:#ffc857;
+    /* Three small text sizes, three corner sizes, and the timing of one-off motion. */
+    --text-xs:.8rem; --text-sm:.85rem; --text-md:.9rem;
+    --radius-sm:9px; --radius-md:12px;
+    --quick:.2s; --move:.3s; --slow:.45s;
+    --ease-out:cubic-bezier(0,0,.2,1); --ease-move:cubic-bezier(.2,0,0,1); --ease-spring:cubic-bezier(.3,1.15,.5,1);
     font-family:Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   }
   /* Same embedded mascot in the header and loading scene, including in the portable HTML. */
@@ -26,9 +32,9 @@
   body { margin:0; min-height:100vh; background:linear-gradient(150deg, var(--paper) 8%, var(--secondary) 100%) fixed; color:var(--ink); line-height:1.55; }
   header { background:var(--job-surface); color:var(--surface); }
   .header-inner { max-width:1010px; margin:auto; padding:12px 28px; display:flex; justify-content:space-between; gap:12px; align-items:center; }
-  .brand { font-size:1rem; font-weight:760; display:flex; align-items:center; gap:10px; }
+  .brand { font-size:1rem; font-weight:700; display:flex; align-items:center; gap:10px; }
   .captain-mark {
-    position:relative; display:block; flex:none; width:46px; height:46px; border-radius:15px;
+    position:relative; display:block; flex:none; width:46px; height:46px; border-radius:var(--radius-md);
     background:radial-gradient(ellipse at 36% 18%, var(--surface-tint), var(--mark) 74%, var(--job-accent));
     box-shadow:inset 0 0 0 1px var(--secondary);
   }
@@ -36,12 +42,12 @@
     content:""; position:absolute; background:var(--captain-art) center / contain no-repeat;
   }
   .captain-mark::before { inset:-2px; }
-  .privacy { color:var(--job-muted); font-size:.84rem; }
+  .privacy { color:var(--job-muted); font-size:var(--text-sm); }
   main { max-width:1010px; margin:auto; padding:46px 28px 84px; }
   .intro { margin-bottom:30px; }
   /* Keeps focused controls and headings clear of the sticky step bar. */
   html { scroll-padding-top:88px; }
-  .skip { position:absolute; left:12px; top:-60px; z-index:9; padding:10px 14px; border-radius:9px; background:var(--surface); color:var(--primary); font-weight:700; }
+  .skip { position:absolute; left:12px; top:-60px; z-index:9; padding:10px 14px; border-radius:var(--radius-sm); background:var(--surface); color:var(--primary); font-weight:700; }
   .skip:focus { top:10px; }
   /* The skip link's target is a landmark, not a control. */
   #main:focus-visible { outline:none; }
@@ -54,8 +60,8 @@
   .intro p,.muted { color:var(--muted); }
   /* The steps sit on one line that fills up to the current step, and a step whose result is there shows a check.
      After "Animated Progress Stepper" by ShadcnSpace on 21st.dev (MIT), rebuilt without a framework. */
-  .stepper { position:sticky; top:8px; z-index:6; display:flex; margin:0 0 18px; padding:5px; background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 14px var(--job-shadow); }
-  .stepper button { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:3px; align-items:center; justify-content:center; border:0; padding:6px 4px; background:none; color:var(--muted); font-size:.89rem; font-weight:600; line-height:1.2; word-break:keep-all; }
+  .stepper { position:sticky; top:8px; z-index:6; display:flex; margin:0 0 18px; padding:5px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md); box-shadow:0 6px 14px var(--job-shadow); }
+  .stepper button { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:3px; align-items:center; justify-content:center; border:0; padding:6px 4px; background:none; color:var(--muted); font-size:var(--text-md); font-weight:600; line-height:1.2; word-break:keep-all; }
   /* Fading the whole button would let the line show through its number. */
   .stepper button:disabled { opacity:1; color:var(--control-line); }
   .stepper b { position:relative; z-index:1; display:grid; place-items:center; border:1px solid var(--muted); width:1.5rem; height:1.5rem; border-radius:50%; background:var(--surface); }
@@ -63,7 +69,7 @@
   .stepper :disabled b { border-style:dashed; border-color:var(--control-line); }
   @media(hover:hover) { .stepper button:hover:not(:disabled) { background:var(--surface-tint); color:var(--primary); } }
   .stepper button:active:not(:disabled) { background:var(--surface-tint); }
-  .stepper [aria-current] { color:var(--primary); font-weight:720; }
+  .stepper [aria-current] { color:var(--primary); font-weight:700; }
   .stepper [aria-current] b { background:var(--primary); color:var(--surface); border-color:var(--primary); box-shadow:0 0 0 3px var(--secondary); }
   /* The number stays in the button's name; the check is drawn over it. */
   .stepper [data-done]:not([aria-current]) b { background:var(--secondary); border-style:solid; border-color:currentColor; font-size:0; }
@@ -82,9 +88,9 @@
     .stepper [aria-current] b { outline:2px solid Highlight; outline-offset:2px; }
   }
   @media(prefers-reduced-motion:no-preference) {
-    .step-track i { transition:width .45s cubic-bezier(.2,0,0,1); }
-    .stepper [aria-current] b { animation:step-pulse .7s .25s ease-out backwards; }
-    .stepper [data-done]:not([aria-current]) b::after { animation:step-check .3s cubic-bezier(.3,1.4,.5,1) backwards; }
+    .step-track i { transition:width var(--slow) var(--ease-move); }
+    .stepper [aria-current] b { animation:step-pulse var(--slow) var(--quick) var(--ease-out) backwards; }
+    .stepper [data-done]:not([aria-current]) b::after { animation:step-check var(--move) var(--ease-spring) backwards; }
   }
   @keyframes step-pulse {
     from { box-shadow:0 0 0 3px var(--secondary), 0 0 0 3px color-mix(in srgb, var(--primary) 45%, transparent); }
@@ -102,9 +108,9 @@
   .controls { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:15px; }
   .examples { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
   .examples .controls { margin-top:10px; }
-  .example-note { font-size:.88rem; }
+  .example-note { font-size:var(--text-md); }
   button, select, input, textarea { font:inherit; }
-  button, .file-button, select { min-height:44px; border:1px solid var(--control-line); border-radius:9px; padding:7px 12px; background:var(--surface); color:var(--ink); }
+  button, .file-button, select { min-height:44px; border:1px solid var(--control-line); border-radius:var(--radius-sm); padding:7px 12px; background:var(--surface); color:var(--ink); }
   button, .file-button { font-weight:700; cursor:pointer; }
   @media(hover:hover) { button:hover:not(:disabled), .file-button:hover { background:var(--secondary); } }
   button:active:not(:disabled), .file-button:active { background:var(--secondary); transform:translateY(1px); }
@@ -114,19 +120,19 @@
   button:disabled { cursor:default; opacity:.6; }
   .label-short { display:none; }
   :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
-  .drop { position:relative; border:1px dashed var(--control-line); border-radius:13px; background:var(--surface-tint); display:grid; justify-items:center; text-align:center; gap:6px; margin-top:17px; padding:24px 14px; }
+  .drop { position:relative; border:1px dashed var(--control-line); border-radius:var(--radius-md); background:var(--surface-tint); display:grid; justify-items:center; text-align:center; gap:6px; margin-top:17px; padding:24px 14px; }
   .drop.drag { background:var(--secondary); }
   .drop p { overflow-wrap:anywhere; }
   .drop[data-attached] { grid-template-columns:auto minmax(0,1fr) auto; align-items:center; justify-items:start; gap:12px; text-align:left; padding:14px; border-style:solid; }
   .drop[data-attached] .file-button { margin:0; }
   .drop[data-attached] .file-emblem { width:40px; height:40px; }
-  .file-emblem { width:46px; height:46px; display:grid; place-items:center; border-radius:12px; background:var(--secondary); color:var(--primary); }
+  .file-emblem { width:46px; height:46px; display:grid; place-items:center; border-radius:var(--radius-md); background:var(--secondary); color:var(--primary); }
   .file-wave { display:flex; gap:3px; align-items:center; height:18px; }
   .file-wave i { display:block; width:3px; height:7px; background:currentColor; border-radius:3px; }
   .file-wave i:nth-child(2), .file-wave i:nth-child(4) { height:12px; }
   .file-wave i:nth-child(3) { height:18px; }
   .file-details { min-width:0; }
-  #fileName { font-weight:740; }
+  #fileName { font-weight:700; }
   .file-button { margin-top:7px; display:inline-flex; align-items:center; }
   .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .file-button:has(input:focus-visible) { outline:3px solid var(--accent); outline-offset:3px; }
@@ -135,55 +141,65 @@
   #recordTime { font-variant-numeric:tabular-nums; font-weight:700; }
   #reviewChecksHeading { margin-top:20px; }
   .review-checks { list-style:none; display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; margin:8px 0 14px; padding:0; }
-  .review-checks li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 8px; padding:10px 12px; border:1px solid var(--line); border-radius:11px; background:var(--surface-tint); }
-  .review-checks li::before { content:"–"; grid-row:span 2; width:20px; height:20px; display:grid; place-items:center; border-radius:50%; background:var(--line); color:var(--ink); font-weight:700; font-size:.8rem; }
+  .review-checks li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 8px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-tint); }
+  .review-checks li::before { content:"–"; grid-row:span 2; width:20px; height:20px; display:grid; place-items:center; border-radius:50%; background:var(--line); color:var(--ink); font-weight:700; font-size:var(--text-xs); }
   .review-checks li[data-met]::before { content:"✓"; background:var(--accent); color:var(--surface); }
   .review-checks small { grid-column:2; }
   .history-list { list-style:none; margin:12px 0 0; padding:0; }
   .history-item { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:10px; align-items:center; padding:11px 0; border-top:1px solid var(--line); }
   .history-item strong, .history-item small { display:block; overflow-wrap:anywhere; }
   #recordLevel { width:96px; height:10px; }
-  #record[data-recording] { border-color:var(--error-border); color:var(--error-border); animation:record-glow 1.8s ease-out infinite; }
+  #record[data-recording] { border-color:var(--error-border); color:var(--error-border); animation:record-glow 1.8s var(--ease-out) infinite; }
   #record[data-recording]::before { content:""; display:inline-block; width:9px; height:9px; margin-inline-end:8px; border-radius:2px; background:currentColor; }
+  #record[data-paused] { animation:none; }
   .drop[data-live] { border-style:solid; border-color:var(--error-border); }
   .drop[data-live] .file-emblem { background:var(--error-bg); color:var(--error-border); }
-  .drop[data-live] .file-wave i { transform:scaleY(calc(.35 + var(--level, 0) * 1.5)); transition:transform .12s ease-out; }
+  .drop[data-live] .file-wave i { transform:scaleY(calc(.35 + var(--level, 0) * 1.5)); transition:transform .12s var(--ease-out); }
   .drop[data-live] .file-wave i:nth-child(odd) { transition-delay:.04s; }
   .drop[data-live] :is(.file-button, #fileLimits) { display:none; }
   /* Floating recorder: stays on screen while the microphone is open, wherever the page is scrolled. */
-  .record-float { --record:#ff6a5c; --record-wait:#ffc857; position:fixed; left:50%; bottom:max(18px, env(safe-area-inset-bottom)); z-index:8; display:flex; align-items:center; gap:12px; max-width:calc(100% - 24px); padding:8px 8px 8px 18px; border:1px solid var(--job-line); border-radius:999px; background:var(--job-surface); color:var(--job-ink); box-shadow:0 14px 34px var(--job-shadow), 0 2px 6px var(--job-shadow); white-space:nowrap; opacity:0; visibility:hidden; transform:translate(-50%, 28px) scale(.9); transition:transform .24s cubic-bezier(.4,0,1,1), opacity .2s, visibility 0s .24s; }
-  .record-float[data-state] { opacity:1; visibility:visible; transform:translate(-50%, 0) scale(1); transition:transform .3s cubic-bezier(0,0,.2,1), opacity .2s, visibility 0s; }
+  .record-float { position:fixed; left:50%; bottom:max(18px, env(safe-area-inset-bottom)); z-index:8; display:flex; align-items:center; gap:12px; max-width:calc(100% - 24px); padding:8px 8px 8px 18px; border:1px solid var(--job-line); border-radius:999px; background:var(--job-surface); color:var(--job-ink); box-shadow:0 14px 34px var(--job-shadow), 0 2px 6px var(--job-shadow); white-space:nowrap; opacity:0; visibility:hidden; transform:translate(-50%, 28px) scale(.9); transition:transform .24s cubic-bezier(.4,0,1,1), opacity .2s, visibility 0s .24s; }
+  .record-float[data-state] { opacity:1; visibility:visible; transform:translate(-50%, 0) scale(1); transition:transform var(--move) var(--ease-out), opacity var(--quick), visibility 0s; }
   .record-float:is([data-state="waiting"], [data-state="done"]) { padding-inline-end:18px; min-height:54px; }
   .record-float:is([data-state="waiting"], [data-state="done"]) :is(canvas, #recordFloatTime, button) { display:none; }
   .record-dot { position:relative; flex:none; width:10px; height:10px; border-radius:50%; background:var(--record); }
   .record-dot::after { content:""; position:absolute; inset:0; border-radius:50%; background:inherit; }
-  [data-state="recording"] .record-dot::after { animation:record-ping 1.6s cubic-bezier(0,0,.2,1) infinite; }
+  [data-state="recording"] .record-dot::after { animation:record-ping 1.6s var(--ease-out) infinite; }
   [data-state="waiting"] .record-dot { background:var(--record-wait); animation:record-breathe 1.2s ease-in-out infinite alternate; }
   [data-state="silent"] .record-dot { background:transparent; box-shadow:inset 0 0 0 2px var(--record-wait); }
-  [data-state="done"] .record-dot { width:18px; height:18px; background:var(--job-accent); animation:record-pop .3s cubic-bezier(0,0,.2,1); }
+  /* Paused: the dot becomes two bars. */
+  [data-state="paused"] .record-dot { border-radius:0; background:none; border-inline:3px solid var(--record-wait); }
+  [data-state="paused"] .record-dot::after { display:none; }
+  [data-state="done"] .record-dot { width:18px; height:18px; background:var(--job-accent); animation:record-pop var(--move) var(--ease-out); }
   [data-state="done"] .record-dot::after { inset:4px 6px 6px 6px; width:4px; height:8px; border-radius:0; background:none; border:solid var(--job-surface); border-width:0 2px 2px 0; transform:rotate(45deg); }
   #recordWave { flex:none; width:128px; height:30px; }
   #recordFloatTime { font-variant-numeric:tabular-nums; font-weight:700; }
   #recordFloatStop { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:6px 15px 6px 12px; border-color:transparent; border-radius:999px; background:var(--job-ink); color:var(--job-surface); }
-  #recordFloatStop i { width:11px; height:11px; border-radius:3px; background:#c2412d; }
+  #recordFloatStop i { width:11px; height:11px; border-radius:3px; background:var(--error-border); }
   @media(hover:hover) { #recordFloatStop:hover:not(:disabled) { background:var(--surface); } }
   #recordFloatStop:active:not(:disabled) { background:var(--surface); }
-  #recordFloatStop:focus-visible { outline-color:var(--job-accent); }
+  /* Pause is a round icon button so the bar still fits a phone: two bars while recording, a triangle while paused. */
+  #recordFloatPause { flex:none; display:grid; place-items:center; width:44px; padding:0; border-color:var(--job-line); border-radius:50%; background:transparent; color:var(--job-ink); }
+  #recordFloatPause i { width:11px; height:13px; border-inline:3.5px solid currentColor; }
+  [data-state="paused"] #recordFloatPause i { width:0; height:0; margin-inline-start:3px; border-block:7px solid transparent; border-inline:0 solid transparent; border-inline-start:12px solid currentColor; }
+  @media(hover:hover) { #recordFloatPause:hover:not(:disabled) { background:var(--job-track); } }
+  #recordFloatPause:active:not(:disabled) { background:var(--job-track); }
+  :is(#recordFloatStop, #recordFloatPause):focus-visible { outline-color:var(--job-accent); }
   body:has(.record-float[data-state]) footer { padding-bottom:70px; }
-  @keyframes record-glow { from { box-shadow:0 0 0 0 #ad482566; } to { box-shadow:0 0 0 11px #ad482500; } }
+  @keyframes record-glow { from { box-shadow:0 0 0 0 color-mix(in srgb, var(--error-border) 40%, transparent); } to { box-shadow:0 0 0 11px transparent; } }
   @keyframes record-ping { 70%, 100% { transform:scale(2.8); opacity:0; } }
   @keyframes record-breathe { to { opacity:.35; } }
   @keyframes record-pop { from { transform:scale(.3); } }
   @media(max-width:480px) { #recordWave { width:68px; } .record-float { gap:9px; padding-inline-start:14px; } }
   @media(max-width:380px) { #recordWave { display:none; } }
   @media(prefers-reduced-motion:reduce) {
-    .record-float, .record-float[data-state] { transform:translate(-50%, 0); transition:opacity .2s, visibility 0s; }
+    .record-float, .record-float[data-state] { transform:translate(-50%, 0); transition:opacity var(--quick), visibility 0s; }
     #record[data-recording], .record-dot, .record-dot::after { animation:none !important; }
     .drop[data-live] .file-wave i { transition:none; }
   }
   input[type=checkbox] { accent-color:var(--primary); }
   small { color:var(--muted); }
-  #statusBox { margin:0 0 16px; padding:13px 17px; background:var(--secondary); border:1px solid var(--line); border-radius:12px; overflow-wrap:anywhere; }
+  #statusBox { margin:0 0 16px; padding:13px 17px; background:var(--secondary); border:1px solid var(--line); border-radius:var(--radius-md); overflow-wrap:anywhere; }
   #statusBox.error { background:var(--error-bg); border-color:var(--error-border); }
   #statusBox[data-running] { background:var(--job-surface); color:var(--job-ink); border:1px solid var(--job-line); padding:17px 20px; }
   .job-header,.job-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
@@ -198,7 +214,7 @@
     --sea-coral:#ff886c;
     --sea-gold:#ffc36c;
     position:relative; display:block; flex:none; width:64px; height:52px;
-    border-radius:13px; isolation:isolate; overflow:hidden; background:var(--sea-sky);
+    border-radius:var(--radius-md); isolation:isolate; overflow:hidden; background:var(--sea-sky);
   }
   .job-boat span { position:absolute; display:block; }
   .sea-moon { width:10px; height:10px; right:8px; top:6px; border-radius:50%; background:var(--sea-gold); }
@@ -246,10 +262,10 @@
   @keyframes sea-flag { to { transform:rotate(-12deg) scaleX(.8); } }
   @keyframes sea-scan { 0%, 100% { transform:rotate(13deg); } 38%, 66% { transform:translateY(-2px) rotate(-14deg); } }
   @keyframes sea-look { 45%, 62% { transform:translateX(2px) rotate(7deg); } }
-  #jobTitle { font-size:1.25rem; letter-spacing:-.025em; font-weight:720; }
-  #jobTime,.job-footer small,#progressDetail { font-size:.85rem; color:var(--job-muted); }
+  #jobTitle { font-size:1.25rem; letter-spacing:-.025em; font-weight:700; }
+  #jobTime,.job-footer small,#progressDetail { font-size:var(--text-sm); color:var(--job-muted); }
   #jobTime,#progressDetail { font-variant-numeric:tabular-nums; }
-  #statusBox[data-running] #status { font-weight:650; }
+  #statusBox[data-running] #status { font-weight:600; }
   /* One bar split into the job's stages; the name of the current stage rides the head of the fill.
      After "Staged Progress Bar" by DHxWhy on 21st.dev (MIT), rebuilt without a framework. */
   .job-stages { margin-top:10px; }
@@ -261,22 +277,22 @@
   .stage-seg[data-state="done"] i { width:100%; }
   .stage-seg[data-state="busy"] i { width:30%; animation:job-sweep 1.45s ease-in-out infinite alternate; }
   @keyframes job-sweep { to { transform:translateX(235%); } }
-  .stage-head { position:absolute; top:0; left:0; padding:3px 10px; border-radius:99px; background:var(--job-ink); color:var(--job-surface); font-size:.8rem; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .stage-head { position:absolute; top:0; left:0; padding:3px 10px; border-radius:999px; background:var(--job-ink); color:var(--job-surface); font-size:var(--text-xs); font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .stage-head::after { content:""; position:absolute; top:100%; left:calc(50% + var(--tip, 0px) - 5px); border:5px solid transparent; border-top-color:var(--job-ink); border-bottom:0; }
   #jobSteps { list-style:none; margin:7px 0 0; padding:0; }
-  #jobSteps li { min-width:0; color:var(--job-muted); font-size:.84rem; word-break:keep-all; }
+  #jobSteps li { min-width:0; color:var(--job-muted); font-size:var(--text-sm); word-break:keep-all; }
   #jobSteps li[data-done]::before { content:"✓ "; }
   #jobSteps li[aria-current] { color:var(--job-ink); font-weight:700; }
   @media(prefers-reduced-motion:no-preference) {
-    .stage-seg[data-state="live"] i { transition:width .3s; }
-    .stage-head { transition:transform .3s cubic-bezier(.2,0,0,1); }
+    .stage-seg[data-state="live"] i { transition:width var(--move); }
+    .stage-head { transition:transform var(--move) var(--ease-move); }
   }
   @media(prefers-reduced-motion:reduce) {
     .stage-seg[data-state="busy"] i { animation:none; transform:translateX(115%); }
     .job-boat span { animation:none !important; }
   }
   .job-footer { margin-top:9px; }
-  #cancel { background:transparent; border-color:var(--job-line); color:var(--job-ink); min-height:44px; font-size:.83rem; }
+  #cancel { background:transparent; border-color:var(--job-line); color:var(--job-ink); min-height:44px; font-size:var(--text-sm); }
   @media(hover:hover) { #cancel:hover:not(:disabled) { background:var(--job-track); } }
   #cancel:active:not(:disabled) { background:var(--job-track); }
   #cancel:focus-visible { outline-color:var(--job-accent); }
@@ -285,46 +301,53 @@
     #statusBox[data-running] { position:sticky; top:10px; z-index:5; box-shadow:0 8px 24px var(--job-shadow); }
   }
   audio { width:100%; margin-top:13px; }
-  #turns { margin-top:10px; max-height:560px; overflow:auto; border:1px solid var(--line); border-radius:12px; }
-  .turn { display:grid; grid-template-columns:116px 148px minmax(0,1fr); gap:10px; padding:12px; align-items:start; border-bottom:1px solid var(--line); }
+  #turns { margin-top:10px; max-height:560px; overflow:auto; border:1px solid var(--line); border-radius:var(--radius-md); }
+  .turn { display:grid; grid-template-columns:84px 148px minmax(0,1fr) auto; gap:10px; padding:12px; align-items:start; border-bottom:1px solid var(--line); }
   .turn:last-child { border-bottom:none; }
   /* Long recordings produce hundreds of rows. Rows outside the scroll area are not laid out. */
-  .turn { content-visibility:auto; contain-intrinsic-size:auto 150px; }
-  .turn button { font-variant-numeric:tabular-nums; font-size:.85rem; }
-  .turn select { width:100%; font-size:.88rem; }
+  .turn { content-visibility:auto; contain-intrinsic-size:auto 100px; }
+  .turn button { font-variant-numeric:tabular-nums; font-size:var(--text-sm); }
+  .turn select { width:100%; font-size:var(--text-md); }
+  /* Repeats on every row, so it is set as quiet text. It follows the text it splits, in the page and in the tab order. */
+  .turn-split { border-color:transparent; background:none; padding-inline:6px; color:var(--primary); font-weight:600; }
   .turn-speaker { display:grid; gap:6px; justify-items:start; min-width:0; }
-  .guess-tag { padding:1px 8px; border-radius:99px; background:var(--secondary); color:var(--ink); font-size:.78rem; font-weight:650; }
+  .guess-tag { padding:1px 8px; border-radius:999px; background:var(--secondary); color:var(--ink); font-size:var(--text-xs); font-weight:600; }
   .turn-content { min-width:0; }
   .turn textarea { field-sizing:content; }
-  .term-correction { color:var(--muted); font-size:.83rem; margin-top:5px; overflow-wrap:anywhere; }
-  textarea { display:block; width:100%; min-height:65px; padding:10px; border:1px solid var(--control-line); border-radius:9px; color:var(--ink); background:var(--surface-tint); resize:vertical; }
+  /* A one-line turn needs no more than one line where the box grows with its text. */
+  @supports (field-sizing:content) { .turn textarea { min-height:46px; } }
+  .term-correction { color:var(--muted); font-size:var(--text-sm); margin-top:5px; overflow-wrap:anywhere; }
+  textarea { display:block; width:100%; min-height:65px; padding:10px; border:1px solid var(--control-line); border-radius:var(--radius-sm); color:var(--ink); background:var(--surface-tint); resize:vertical; }
   .feedback-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:15px; }
-  .role-card { border:1px solid var(--line); border-radius:12px; padding:15px; min-width:0; }
+  .role-card { border:1px solid var(--line); border-radius:var(--radius-md); padding:15px; min-width:0; }
   .role-heading,.criterion-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-  .score { white-space:nowrap; font-weight:750; color:var(--primary); }
+  .score { white-space:nowrap; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums; }
   .criterion { border-top:1px solid var(--line); margin-top:12px; padding-top:12px; }
   .criterion p { margin-top:7px; overflow-wrap:anywhere; }
   blockquote { margin:9px 0; padding:8px 10px; border-left:3px solid var(--accent); background:var(--surface-tint); overflow-wrap:anywhere; }
   /* The utterance before the evidence is context: it is set lighter than the evidence itself. */
-  blockquote.context { padding-block:4px; border-left-color:var(--line); background:none; color:var(--muted); font-size:.9rem; }
-  .citation { position:relative; padding:3px 9px; min-height:32px; font-size:.78rem; margin-bottom:4px; font-variant-numeric:tabular-nums; }
+  blockquote.context { padding-block:4px; border-left-color:var(--line); background:none; color:var(--muted); font-size:var(--text-md); }
+  .citation { position:relative; padding:3px 9px; min-height:32px; font-size:var(--text-xs); margin-bottom:4px; font-variant-numeric:tabular-nums; }
   /* The button stays small beside its quote; the area that takes a tap is 44px tall. */
   .citation::before { content:""; position:absolute; inset:-6px 0; }
   .segmented { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:15px; border:0; padding:0; min-width:0; }
   .segmented legend { float:inline-start; padding:0; }
-  .segmented > div { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--control-line); border-radius:12px; background:var(--surface-tint); }
-  .segmented label { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:6px 14px; border-radius:9px; color:var(--muted); font-weight:650; cursor:pointer; }
+  /* The ring of the chosen option lies on the group's border, so the two never read as a double line. */
+  .segmented > div { display:inline-flex; border:1px solid var(--control-line); border-radius:var(--radius-md); background:var(--surface-tint); }
+  .segmented label { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:6px 14px; border-radius:calc(var(--radius-md) - 1px); color:var(--muted); font-weight:600; cursor:pointer; }
   .segmented input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
   @media(hover:hover) { .segmented label:hover { color:var(--ink); } }
   .segmented label:active { color:var(--ink); }
-  .segmented label:has(:checked) { background:var(--surface); color:var(--primary); font-weight:720; box-shadow:0 0 0 1px var(--control-line); }
+  .segmented label:has(:checked) { background:var(--surface); color:var(--primary); font-weight:700; box-shadow:0 0 0 1px var(--primary), inset 0 0 0 1px var(--primary); }
   .segmented label:has(:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
-  .segmented small { padding:1px 7px; border-radius:99px; background:var(--secondary); color:var(--ink); font-size:.78rem; font-weight:650; }
+  .segmented small { padding:1px 7px; border-radius:999px; background:var(--secondary); color:var(--ink); font-size:var(--text-xs); font-weight:600; }
   /* The draft is the thing to check and copy, so the editor grows with it and the page scrolls. */
   #reviewText { margin-top:12px; min-height:200px; field-sizing:content; }
-  #reportBox summary { cursor:pointer; font-weight:600; }
-  :is(#promptBox, #reportBox) summary { padding-block:10px; }
+  :is(#promptBox, #reportBox) summary { cursor:pointer; font-weight:600; padding-block:10px; }
   #reportText, #promptText { margin-top:10px; min-height:200px; }
+  /* Help for the choice above is set smaller; the note about this draft sits with the draft. */
+  .hint { margin-top:6px; font-size:var(--text-sm); }
+  #reviewNote { margin-top:16px; }
   #reviewDraftStatus:not(:empty) { margin-top:10px; padding:8px 10px; border-inline-start:3px solid var(--accent); background:var(--surface-tint); }
   /* Mission picker: track, then stage, then the one to three missions of that stage. */
   .mission-pick { display:grid; grid-template-columns:minmax(0,1fr); margin-top:15px; }
@@ -340,8 +363,8 @@
   /* Selection mark that slides between the options of a group.
      After "Animated Tabs" by Julien Thibeaut (motion-primitives) on 21st.dev (MIT), rebuilt without a framework. */
   [data-slide] { position:relative; }
-  .slide-mark { position:absolute; top:0; left:0; border-radius:9px; pointer-events:none; }
-  .segmented .slide-mark { background:var(--surface); box-shadow:0 0 0 1px var(--control-line); }
+  .slide-mark { position:absolute; top:0; left:0; border-radius:var(--radius-sm); pointer-events:none; }
+  .segmented .slide-mark { border-radius:calc(var(--radius-md) - 1px); background:var(--surface); box-shadow:0 0 0 1px var(--primary), inset 0 0 0 1px var(--primary); }
   .segmented > [data-slide] label { z-index:1; }
   .segmented > [data-slide]:has(.slide-mark:not([hidden])) label:has(:checked) { background:none; box-shadow:none; }
   /* Lies over the option it marks, so it is blended in to keep the label readable. */
@@ -349,47 +372,47 @@
   :is(.stage-pick, .mission-cards) > [data-slide]:has(.slide-mark:not([hidden])) label:has(:checked) { border-color:var(--control-line); background:var(--surface); box-shadow:none; }
   @media(forced-colors:active) { .slide-mark { border:2px solid Highlight; } }
   .stage-pick > div { display:grid; grid-template-columns:repeat(7, minmax(0,52px)); gap:6px; }
-  .mission-cards legend { margin-bottom:6px; padding:0; color:var(--muted); font-size:.9rem; font-weight:650; }
+  .mission-cards legend { margin-bottom:6px; padding:0; color:var(--muted); font-size:var(--text-md); font-weight:600; }
   .mission-cards > div { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(240px,100%), 1fr)); gap:8px; }
-  :is(.stage-pick, .mission-cards) label { position:relative; min-height:44px; border:1px solid var(--control-line); border-radius:9px; background:var(--surface); cursor:pointer; }
+  :is(.stage-pick, .mission-cards) label { position:relative; min-height:44px; border:1px solid var(--control-line); border-radius:var(--radius-sm); background:var(--surface); cursor:pointer; }
   .stage-pick label { display:flex; align-items:center; justify-content:center; font-weight:700; font-variant-numeric:tabular-nums; }
   .mission-cards label { display:grid; gap:2px; align-content:center; padding:9px 14px; }
-  .mission-cards b { color:var(--primary); font-size:.88rem; font-variant-numeric:tabular-nums; }
+  .mission-cards b { color:var(--primary); font-size:var(--text-md); font-variant-numeric:tabular-nums; }
   :is(.stage-pick, .mission-cards) input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
   @media(hover:hover) { :is(.stage-pick, .mission-cards) label:hover { background:var(--surface-tint); } }
   :is(.stage-pick, .mission-cards) label:has(:checked) { border-color:var(--primary); background:var(--secondary); box-shadow:inset 0 0 0 1px var(--primary); }
   .mission-cards label:has(:checked) b::after { content:" ✓"; }
   :is(.stage-pick, .mission-cards) label:has(:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
-  .mission-picked { font-weight:650; }
+  .mission-picked { font-weight:600; }
   @media(prefers-reduced-motion:no-preference) {
-    .slide-mark { transition:transform .3s cubic-bezier(.3,1.15,.5,1), width .3s cubic-bezier(.3,1.15,.5,1), height .3s cubic-bezier(.3,1.15,.5,1); }
-    :is(.mission-pick, .segmented) label { transition:color .18s, background-color .18s, border-color .18s, box-shadow .18s; }
+    .slide-mark { transition:transform var(--move) var(--ease-spring), width var(--move) var(--ease-spring), height var(--move) var(--ease-spring); }
+    :is(.mission-pick, .segmented) label { transition:color var(--quick), background-color var(--quick), border-color var(--quick), box-shadow var(--quick); }
   }
-  .notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:12px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-tint); }
+  .notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:12px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-tint); }
   /* Announcement pill above the title; it opens the update log. */
-  .update-pill { display:inline-flex; align-items:center; gap:8px; max-width:100%; margin:0 0 14px; padding:5px 14px 5px 6px; border-color:var(--line); border-radius:999px; font-size:.9rem; font-weight:600; }
+  .update-pill { display:inline-flex; align-items:center; gap:8px; max-width:100%; margin:0 0 14px; padding:5px 14px 5px 6px; border-color:var(--line); border-radius:999px; font-size:var(--text-md); font-weight:600; }
   .update-pill[data-seen] { padding-inline-start:14px; }
-  .update-tag { padding:3px 10px; border-radius:999px; background:var(--primary); color:var(--surface); font-size:.8rem; font-weight:700; white-space:nowrap; }
+  .update-tag { padding:3px 10px; border-radius:999px; background:var(--primary); color:var(--surface); font-size:var(--text-xs); font-weight:700; white-space:nowrap; }
   .update-pill[data-seen] .update-tag { display:none; }
   .update-more { color:var(--primary); font-weight:700; white-space:nowrap; }
   /* Update log: one collapsible panel per update, each line tagged by kind.
      After "Collapsible Changelog" by ShadcnSpace on 21st.dev (MIT), rebuilt without a framework. */
   .updates { width:min(560px, calc(100% - 24px)); max-height:min(86vh, 720px); padding:0; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink); box-shadow:0 18px 48px var(--job-shadow); overflow:hidden; }
   .updates[open] { display:flex; flex-direction:column; }
-  .updates::backdrop { background:#0b274080; }
+  .updates::backdrop { background:color-mix(in srgb, var(--ink) 50%, transparent); }
   .updates-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px 10px; }
   .updates-head h2 { font-size:1.25rem; }
   .updates-list { display:grid; gap:8px; padding:4px 20px 20px; overflow:auto; overscroll-behavior:contain; }
-  .update { border:1px solid var(--line); border-radius:12px; }
-  .update summary { display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap; min-height:44px; padding:9px 38px 9px 14px; position:relative; cursor:pointer; list-style:none; font-weight:700; border-radius:11px; }
+  .update { border:1px solid var(--line); border-radius:var(--radius-md); }
+  .update summary { display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap; min-height:44px; padding:9px 38px 9px 14px; position:relative; cursor:pointer; list-style:none; font-weight:700; border-radius:calc(var(--radius-md) - 1px); }
   .update summary::-webkit-details-marker { display:none; }
-  .update summary time { color:var(--muted); font-size:.84rem; font-weight:500; white-space:nowrap; }
-  .update summary::after { content:""; position:absolute; right:16px; top:50%; width:8px; height:8px; margin-top:-6px; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:rotate(45deg); transition:transform .2s ease-out; }
+  .update summary time { color:var(--muted); font-size:var(--text-sm); font-weight:400; white-space:nowrap; }
+  .update summary::after { content:""; position:absolute; right:16px; top:50%; width:8px; height:8px; margin-top:-6px; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:rotate(45deg); transition:transform var(--quick) var(--ease-out); }
   .update[open] summary::after { margin-top:-2px; transform:rotate(-135deg); }
-  .update[open] summary { border-bottom:1px solid var(--line); border-radius:11px 11px 0 0; }
+  .update[open] summary { border-bottom:1px solid var(--line); border-radius:calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0; }
   .update ul { display:grid; gap:10px; margin:0; padding:12px 14px 14px; list-style:none; }
   .update li { display:grid; gap:4px; justify-items:start; }
-  .kind { padding:1px 9px; border-radius:999px; font-size:.78rem; font-weight:700; }
+  .kind { padding:1px 9px; border-radius:999px; font-size:var(--text-xs); font-weight:700; }
   .kind[data-kind="new"] { background:var(--mark); color:var(--ink); }
   .kind[data-kind="better"] { background:var(--secondary); color:var(--primary-hover); }
   .kind[data-kind="fix"] { background:var(--error-bg); color:var(--error-border); }
@@ -399,36 +422,36 @@
   .memo { position:fixed; right:max(16px, env(safe-area-inset-right)); bottom:max(18px, env(safe-area-inset-bottom)); z-index:7; }
   .memo-trigger { display:inline-flex; align-items:center; gap:7px; padding-inline:16px; border-radius:999px; box-shadow:0 6px 16px var(--job-shadow); }
   .memo-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); }
-  .memo-panel { display:grid; gap:9px; width:min(340px, calc(100vw - 32px)); padding:14px; border:1px solid var(--control-line); border-radius:16px; background:var(--surface); box-shadow:0 14px 36px var(--job-shadow); transform-origin:bottom right; }
+  .memo-panel { display:grid; gap:9px; width:min(340px, calc(100vw - 32px)); padding:14px; border:1px solid var(--control-line); border-radius:var(--radius); background:var(--surface); box-shadow:0 14px 36px var(--job-shadow); transform-origin:bottom right; }
   .memo-head, .memo-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-  .memo-head h2 { font-size:1.05rem; letter-spacing:-.02em; }
+  .memo-head h2 { font-size:1.06rem; letter-spacing:-.02em; }
   .memo-panel textarea { min-height:150px; max-height:46vh; }
   @keyframes memo-in { from { opacity:0; transform:scale(.4); border-radius:22px; } }
   @media(prefers-reduced-motion:no-preference) {
-    .update[open] ul { animation:update-in .2s ease-out; }
-    .memo-panel { animation:memo-in .22s cubic-bezier(0,0,.2,1); }
-    .memo-trigger { transition:transform .25s cubic-bezier(.2,0,0,1), opacity .2s; }
+    .update[open] ul { animation:update-in var(--quick) var(--ease-out); }
+    .memo-panel { animation:memo-in var(--quick) var(--ease-out); }
+    .memo-trigger { transition:transform var(--quick) var(--ease-move), opacity var(--quick); }
   }
   .mission-line { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:start; padding:11px 0; border-top:1px solid var(--line); }
   .mission-line input { margin-top:.2em; }
   .mission-line label { cursor:pointer; }
   .mission-line small { grid-column:2/-1; }
   .speech-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:8px; margin-block:10px; }
-  .metric { border:1px solid var(--line); border-radius:12px; padding:11px; min-width:0; background:var(--surface-tint); }
+  .metric { border:1px solid var(--line); border-radius:var(--radius-md); padding:11px; min-width:0; background:var(--surface-tint); }
   .metric[data-leading] { border-color:var(--accent); background:var(--secondary); }
-  .metric strong { display:block; font-size:1.45rem; line-height:1.35; font-variant-numeric:tabular-nums; }
+  .metric strong { display:block; font-size:1.46rem; line-height:1.35; font-variant-numeric:tabular-nums; }
   .metric meter { display:block; width:100%; height:6px; margin:8px 0 4px; appearance:none; }
   .metric meter::-webkit-meter-bar { height:6px; border:0; background:var(--line); border-radius:6px; }
   .metric meter::-webkit-meter-optimum-value { background:var(--primary); border-radius:6px; }
   .metric meter::-moz-meter-bar { background:var(--primary); }
-  #copyStatus[data-toast] { position:fixed; bottom:76px; inset-inline-end:max(16px, calc((100% - 954px) / 2)); z-index:8; max-width:calc(100% - 32px); background:var(--job-surface); color:var(--job-ink); padding:11px 15px; border:1px solid var(--job-line); border-radius:10px; box-shadow:0 8px 18px var(--job-shadow); }
+  #copyStatus[data-toast] { position:fixed; bottom:76px; inset-inline-end:max(16px, calc((100% - 954px) / 2)); z-index:8; max-width:calc(100% - 32px); background:var(--job-surface); color:var(--job-ink); padding:11px 15px; border:1px solid var(--job-line); border-radius:var(--radius-md); box-shadow:0 8px 18px var(--job-shadow); }
   #copyStatus[data-toast]::before { content:"✓"; color:var(--job-accent); margin-inline-end:8px; }
   .mission-note { margin-block:12px; }
   .mission-link { color:var(--primary); }
-  footer { color:var(--muted); font-size:.85rem; }
+  footer { color:var(--muted); font-size:var(--text-sm); }
   @media(max-width:650px) {
     main { padding:30px 15px; }
-    .stepper button { padding:6px 2px; font-size:.78rem; }
+    .stepper button { padding:6px 2px; font-size:var(--text-xs); }
     html { scroll-padding-top:92px; }
     .panel h2 { scroll-margin-top:92px; }
     .header-inner { padding-inline:15px; }
@@ -437,8 +460,8 @@
     /* One scroll on a phone: the list joins the page, and the actions below it stay in reach. */
     #turns { max-height:none; overflow:visible; }
     #turns + .controls { position:sticky; bottom:0; z-index:4; align-items:stretch; gap:6px 8px; margin-inline:-18px; padding:10px 18px; border-top:1px solid var(--line); background:var(--surface); }
-    #turns + .controls button { flex:1 1 0; padding-inline:8px; font-size:.85rem; line-height:1.25; word-break:keep-all; }
-    #turns + .controls small { flex-basis:100%; font-size:.78rem; }
+    #turns + .controls button { flex:1 1 0; padding-inline:8px; font-size:var(--text-sm); line-height:1.25; word-break:keep-all; }
+    #turns + .controls small { flex-basis:100%; font-size:var(--text-xs); }
     /* The full names do not fit two to a row on a phone. */
     #turns + .controls .label-full { display:none; }
     #turns + .controls .label-short { display:inline; }
@@ -446,6 +469,7 @@
     .turn { grid-template-columns:auto minmax(0,1fr); }
     .turn select { padding-inline:8px; }
     .turn-content { grid-row:2; grid-column:1/-1; }
+    .turn-split { grid-row:3; grid-column:1/-1; justify-self:end; margin-block:-8px -10px; }
     .drop[data-attached] { grid-template-columns:auto minmax(0,1fr); }
     .drop[data-attached] .file-button { grid-column:2; }
     .update-more span { display:none; }
@@ -478,7 +502,7 @@
   <div class="intro">
     <button id="updatesOpen" class="update-pill" type="button" aria-haspopup="dialog">
       <span class="update-tag">새 소식</span>
-      <span>화면 검수에서 찾은 문제를 고쳤어요</span>
+      <span>녹음을 잠시 멈출 수 있어요</span>
       <span class="update-more"><span>내역 보기 </span><i aria-hidden="true">→</i></span>
     </button>
     <h1>동료평가 리뷰 초안 쓰기</h1>
@@ -567,6 +591,7 @@
     <label class="check"><input id="consent" type="checkbox">참가자 모두가 녹음과 전사에 동의했어요.</label>
     <div id="recorder" class="controls">
       <button id="record" type="button" disabled>이 기기로 녹음 시작</button>
+      <button id="recordPause" type="button" hidden>일시정지</button>
       <span id="recordTime" hidden></span>
       <meter id="recordLevel" min="0" max="1" value="0" aria-label="마이크 입력 크기" hidden></meter>
       <small id="recordStatus" role="status"></small>
@@ -595,7 +620,7 @@
   </section>
   <section id="speakerPanel" class="panel" data-step="2" hidden aria-labelledby="speakerHeading">
     <h2 id="speakerHeading" tabindex="-1">전사문과 화자 확인</h2>
-    <p class="muted">시간 버튼으로 원음을 확인하고, 각 구간의 역할과 텍스트를 수정하세요. 두 사람이 한 구간에 있으면 전사문 속 경계에 커서를 놓고 나누세요.</p>
+    <p class="muted">시간 버튼으로 원음을 확인하고, 각 구간의 화자와 전사문을 고치세요. 두 사람이 한 구간에 있으면 전사문 속 경계에 커서를 놓고 나누세요.</p>
     <div id="guessedTurnsNote" class="notice" hidden>
       <span>‘추정’이 붙은 화자는 문장 단서로 나눈 거예요. 질문하거나 설명을 요청한 구간은 평가자, 나머지는 평가받는 사람으로 봤어요. 틀린 구간은 고쳐 주세요.</span>
       <button id="confirmSpeakers" type="button">남은 추정 그대로 확정</button>
@@ -608,7 +633,7 @@
     <div class="controls">
       <button id="analyze" class="primary" type="button" disabled><span class="label-full">AI로 리뷰 초안 만들기</span><span class="label-short">AI 초안 만들기</span></button>
       <button id="quickReview" type="button" disabled><span class="label-full">문장 단서로 빠르게 만들기</span><span class="label-short">빠르게 만들기</span></button>
-      <small>AI 분석을 처음 사용하면 모델을 내려받습니다.</small>
+      <small>AI 분석을 처음 사용하면 모델을 내려받아요.</small>
     </div>
   </section>
   <section id="reviewPanel" class="panel" data-step="3" hidden aria-labelledby="reviewHeading">
@@ -621,7 +646,7 @@
         <label><input type="radio" name="reviewAuthor" value="presenter"><span>평가받는 사람</span><small data-me hidden>나</small><small data-edited hidden>수정함</small></label>
       </div>
     </fieldset>
-    <p class="muted">두 사람의 초안을 함께 만들었어요. 상대방 초안은 위에서 골라 복사해 전해 주세요. 한쪽을 고쳐도 다른 쪽은 그대로예요.</p>
+    <p class="muted hint">두 사람의 초안을 함께 만들었어요. 상대방 초안은 위에서 골라 복사해 전해 주세요. 한쪽을 고쳐도 다른 쪽은 그대로예요.</p>
     <div id="guessNote" class="notice" hidden>
       <span>화자를 문장 단서로 추정해 만든 초안이에요. 인용한 발언이 누구 말인지 확인해 주세요.</span>
       <button class="to-speakers" type="button">화자 확인하기</button>
@@ -679,14 +704,14 @@
     </div>
   </section>
   <section id="resultPanel" class="panel" data-step="4" hidden aria-labelledby="resultHeading">
-    <h2 id="resultHeading" tabindex="-1">역할별 피드백</h2>
+    <h2 id="resultHeading" tabindex="-1">개인 피드백</h2>
     <p id="coverage" class="muted"></p>
     <p id="audioNote" class="muted" hidden>원음이 없는 대화라서 시각 버튼으로 다시 들을 수는 없어요.</p>
     <div id="feedback" class="feedback-grid"></div>
     <div class="controls"><button id="toReview" type="button">리뷰 초안으로 돌아가기</button></div>
   </section>
   <section id="feedbackEmpty" class="panel" data-step="4" aria-labelledby="feedbackEmptyHeading">
-    <h2 id="feedbackEmptyHeading" tabindex="-1">역할별 피드백</h2>
+    <h2 id="feedbackEmptyHeading" tabindex="-1">개인 피드백</h2>
     <p id="feedbackEmptyNote" class="muted"></p>
     <div class="controls"><button class="to-speakers" type="button">전사와 화자로 이동</button></div>
   </section>
@@ -705,15 +730,31 @@
       <div id="conceptFlags"></div>
     </div>
   </section>
-  <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 지울 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
+  <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 삭제할 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
-<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-3">
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-4">
   <div class="updates-head">
     <h2 id="updatesHeading">업데이트 내역</h2>
     <button id="updatesClose" type="button">닫기</button>
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>녹음 일시정지</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="new">새 기능</span>녹음을 잠시 멈췄다가 이어서 할 수 있어요. 멈춘 동안은 녹음에 담기지 않아요.</li>
+        <li><span class="kind" data-kind="new">새 기능</span>확장 프로그램의 녹음 창과 팝업에도 일시정지가 생겼어요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
+      <summary><span>디자인 검수 반영</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="better">개선</span>구간마다 있던 구간 나누기 버튼을 시간 버튼 옆의 작은 나누기로 줄여, 전사문 목록이 덜 길어졌어요.</li>
+        <li><span class="kind" data-kind="better">개선</span>선택 버튼의 테두리가 두 줄로 겹쳐 보이지 않아요.</li>
+        <li><span class="kind" data-kind="better">개선</span>점수는 참고값이라 덜 눈에 띄게 하고, 피드백 요약 줄을 쉬운 말로 바꿨어요.</li>
+        <li><span class="kind" data-kind="fix">수정</span>네 번째 단계의 이름과 화면 제목을 개인 피드백으로 맞추고, 낱말과 말투를 통일했어요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>화면 검수 반영</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
       <ul>
         <li><span class="kind" data-kind="fix">수정</span>화자 선택 상자에서 역할 이름이 잘리지 않고, 추정한 화자는 상자 아래에 따로 표시해요.</li>
@@ -801,7 +842,7 @@
     <textarea id="memoText" rows="6" aria-labelledby="memoHeading" aria-describedby="memoNote" placeholder="대화 중에 떠오른 것, 리뷰에 넣을 것을 적어 두세요."></textarea>
     <div class="memo-foot">
       <small id="memoNote" role="status">이 브라우저에만 저장돼요.</small>
-      <button id="memoClear" type="button">지우기</button>
+      <button id="memoClear" type="button">삭제</button>
     </div>
   </section>
 </div>
@@ -810,6 +851,7 @@
   <strong id="recordFloatLabel">녹음 중</strong>
   <canvas id="recordWave" aria-hidden="true"></canvas>
   <span id="recordFloatTime">00:00</span>
+  <button id="recordFloatPause" type="button" aria-label="일시정지" title="일시정지"><i aria-hidden="true"></i></button>
   <button id="recordFloatStop" type="button"><i aria-hidden="true"></i>끝내기</button>
 </div>
 <script id="inferenceWorker" type="text/plain">
@@ -820,7 +862,7 @@ function status(phase, message, { value, detail, loaded, total } = {}) {
 }
 
 async function loadPipeline(library, task, model, revision, dtype, device, name) {
-  status(1, `${name} 모델 준비 중`, { detail: "처음 실행할 때 모델을 내려받습니다." });
+  status(1, `${name} 모델 준비 중`, { detail: "처음 실행할 때 모델을 내려받아요." });
   let lastUpdate = 0;
   return library.pipeline(task, model, {
     dtype, device, revision,
@@ -2123,7 +2165,7 @@ function renderMission() {
   const checklist = $("missionItems");
   const count = () => {
     $("missionStatus").textContent = items.length
-      ? `${checks.size}/${items.length}개 직접 확인 · 관련 발언은 전사문에서 검색어로 찾습니다.`
+      ? `${checks.size}/${items.length}개 직접 확인 · 관련 발언은 전사문에서 검색어로 찾아요.`
       : key === "custom" ? "미션의 체크리스트를 붙여넣어 시작하세요." : "첫 화면에서 미션을 고르면 체크리스트가 나와요.";
   };
   $("missionName").textContent = mission
@@ -2340,7 +2382,9 @@ function renderFileSelection() {
   if (state.recordedFile && file !== state.recordedFile) forgetRecording();
   $("drop").toggleAttribute("data-attached", Boolean(file));
   const live = Boolean(state.recording) && !state.recording.starting;
-  $("fileName").textContent = file ? file.name : live ? "이 기기로 녹음하고 있어요" : "파일을 이곳에 끌어다 놓으세요";
+  $("fileName").textContent = file ? file.name
+    : !live ? "파일을 이곳에 끌어다 놓으세요"
+    : state.recording.paused ? "녹음을 잠시 멈췄어요" : "이 기기로 녹음하고 있어요";
   $("fileMeta").hidden = !file;
   $("fileLimits").classList.toggle("sr-only", Boolean(file));
   $("fileAction").textContent = file ? "파일 바꾸기" : "파일 선택";
@@ -2426,22 +2470,31 @@ function renderRecorder() {
   const record = $("record");
   record.textContent = session ? "녹음 끝내기" : kept ? "다시 녹음하기" : "이 기기로 녹음 시작";
   record.toggleAttribute("data-recording", Boolean(session));
+  const paused = Boolean(session?.paused);
+  record.toggleAttribute("data-paused", paused);
   record.classList.toggle("primary", !session && !state.file);
   $("transcribe").classList.toggle("primary", Boolean(state.file));
   record.disabled = !canRecord || Boolean(state.active) || Boolean(session?.starting) ||
     (!session && !$("consent").checked);
   $("recordTime").hidden = $("recordLevel").hidden = !session || Boolean(session.starting);
   const live = Boolean(session) && !session.starting;
+  const pauseLabel = paused ? "이어서 녹음" : "일시정지";
+  $("recordPause").hidden = !live;
+  $("recordPause").textContent = pauseLabel;
+  $("recordFloatPause").setAttribute("aria-label", pauseLabel);
+  $("recordFloatPause").title = pauseLabel;
   if ($("drop").hasAttribute("data-live") !== live) {
     $("drop").toggleAttribute("data-live", live);
     renderFileSelection();
   }
   if (session?.starting) showRecordFloat("waiting", "마이크 허용을 기다리고 있어요…");
+  else if (paused) showRecordFloat("paused", "일시정지됨");
   else if (session) showRecordFloat(session.silent ? "silent" : "recording", session.silent ? "소리가 들리지 않아요" : "녹음 중");
   else showRecordFloat(null);
   $("saveRecording").hidden = Boolean(session) || !kept;
   let message = "";
   if (session?.starting) message = "마이크 사용을 허용해 주세요.";
+  else if (paused) message = "녹음을 잠시 멈췄어요. 멈춘 동안은 녹음에 담기지 않아요.";
   else if (session) {
     message = session.silent
       ? "마이크에 소리가 들어오지 않아요. 입력 장치와 음량을 확인해 주세요."
@@ -2510,21 +2563,23 @@ async function startRecording() {
   const animate = time => {
     if (state.recording !== session) return;
     session.frame = requestAnimationFrame(animate);
-    if (calmMotion.matches) return;
+    if (calmMotion.matches || session.paused) return;
     const push = time - pushedAt >= 70;
     if (push) pushedAt = time;
     wave(push);
   };
   session.frame = requestAnimationFrame(animate);
-  session.startedAt = session.lastHeard = performance.now();
+  session.resumedAt = session.lastHeard = performance.now();
+  session.banked = 0;
   session.ticker = setInterval(() => {
+    if (session.paused) return;
     // With reduced motion the level history advances at this slower pace instead of every frame.
     if (calmMotion.matches) wave(true);
     analyser.getFloatTimeDomainData(samples);
     const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
     const now = performance.now();
     if (peak > 0.02) session.lastHeard = now;
-    const elapsed = (now - session.startedAt) / 1000;
+    const elapsed = recordedSeconds(session);
     $("recordLevel").value = Math.min(1, peak);
     $("recordTime").textContent = `${timestamp(elapsed)} / 60:00`;
     $("recordFloatTime").textContent = timestamp(elapsed);
@@ -2543,11 +2598,37 @@ async function startRecording() {
   updateControls();
 }
 
+// Only the time actually recorded counts: paused stretches are left out of the file and of the clock.
+const recordedSeconds = session =>
+  (session.banked + (session.paused ? 0 : performance.now() - session.resumedAt)) / 1000;
+
 function stopRecording() {
   const session = state.recording;
   if (!session?.recorder || session.recorder.state === "inactive") return;
-  session.seconds = (performance.now() - session.startedAt) / 1000;
+  session.seconds = recordedSeconds(session);
   session.recorder.stop();
+}
+
+function togglePauseRecording() {
+  const session = state.recording;
+  const recorder = session?.recorder;
+  if (!recorder || recorder.state === "inactive") return;
+  const now = performance.now();
+  if (recorder.state === "recording") {
+    recorder.pause();
+    session.banked += now - session.resumedAt;
+    session.paused = true;
+    $("recordLevel").value = 0;
+    $("drop").style.setProperty("--level", "0");
+  } else {
+    recorder.resume();
+    session.resumedAt = session.lastHeard = now;
+    session.paused = session.silent = false;
+  }
+  // The microphone track is switched off while paused, so nothing is picked up in between.
+  for (const track of session.stream.getTracks()) track.enabled = !session.paused;
+  renderRecorder();
+  renderFileSelection();
 }
 
 function finishRecording(session) {
@@ -2621,6 +2702,8 @@ $("record").addEventListener("click", () => {
   else void startRecording();
 });
 $("recordFloatStop").addEventListener("click", stopRecording);
+$("recordPause").addEventListener("click", togglePauseRecording);
+$("recordFloatPause").addEventListener("click", togglePauseRecording);
 
 function loadPlayer(url) {
   const player = $("player");
@@ -2681,7 +2764,6 @@ function renderTurns() {
   $("turns").replaceChildren();
   for (const [index, turn] of state.turns.entries()) {
     const row = field("div", undefined, "turn");
-    const actions = field("div");
     const play = field("button", (state.audioUrl ? "▶ " : "") + timestamp(turn.start));
     play.type = "button";
     play.disabled = !state.audioUrl;
@@ -2694,15 +2776,16 @@ function renderTurns() {
       turn.text = textarea.value;
       transcriptChanged();
     });
-    const split = field("button", "구간 나누기");
+    const split = field("button", "나누기", "turn-split");
     split.type = "button";
-    split.title = "텍스트 커서 위치에서 나눕니다. 새 구간의 시각은 추정값입니다.";
+    split.setAttribute("aria-label", `${index + 1}번 구간 나누기`);
+    split.title = "전사문의 커서 위치에서 나눠요. 새 구간의 시각은 추정값이에요.";
     split.addEventListener("click", () => {
       const cursor = textarea.selectionStart;
       const left = turn.text.slice(0, cursor).trim();
       const right = turn.text.slice(cursor).trim();
       if (!left || !right) {
-        showStatus("두 사람이 말한 경계에 텍스트 커서를 놓고 구간을 나눠 주세요.");
+        showStatus("두 사람이 말한 경계에 커서를 놓고 나누기를 눌러 주세요.");
         textarea.focus();
         return;
       }
@@ -2715,7 +2798,6 @@ function renderTurns() {
       transcriptChanged();
       $("turns").children[index + 1].querySelector("select").focus();
     });
-    actions.append(play, document.createElement("br"), split);
     const select = field("select");
     select.setAttribute("aria-label", `${index + 1}번 구간 화자${turn.guessed ? " · 추정" : ""}`);
     const speakers = { "": "화자 지정", ...roles, skip: "제외" };
@@ -2745,7 +2827,7 @@ function renderTurns() {
       details.append(field("summary", "용어 보정 전 전사 보기"), field("p", turn.originalText));
       content.append(details);
     }
-    row.append(actions, speaker, content);
+    row.append(play, speaker, content, split);
     $("turns").append(row);
   }
 }
@@ -2948,10 +3030,13 @@ function formatEvidence(entry) {
 function renderFeedback(outputs, includedCount, excludedCount, quick = false, supplement = []) {
   const reviewedWindows = outputs.filter(output => output.valid).length;
   const entries = outputs.flatMap(output => output.entries).concat(supplement);
-  const counts = `${includedCount}개 발언 분석 · ${excludedCount}개 제외 · ${reviewedWindows}/${outputs.length}개 구간 응답 확인`;
-  const mode = quick ? "문장 단서 기반 초안 · " : "로컬 AI 분석 · ";
+  const missed = outputs.length - reviewedWindows;
+  const counts = `발언 ${includedCount}개 분석`
+    + (excludedCount ? ` · ${excludedCount}개는 제외` : "")
+    + (missed ? ` · AI 응답을 확인하지 못한 구간 ${missed}곳` : "");
+  const mode = quick ? "문장 단서 기반 · " : "로컬 AI 분석 · ";
   const supplementNote = supplement.length ? " · AI 근거가 부족한 항목은 문장 단서로 보완" : "";
-  $("coverage").textContent = (state.demo ? "예시 대화 · " : "") + mode + counts + " · 항목별 1–5점" + supplementNote;
+  $("coverage").textContent = (state.demo ? "예시 대화 · " : "") + mode + counts + supplementNote + " · 점수는 5점 만점의 참고값";
   $("audioNote").hidden = Boolean(state.audioUrl);
   const review = [];
   const summary = [];
@@ -3117,7 +3202,7 @@ function loadExample(dialogue, role = "") {
     $("missionSelect").value = "a31";
     syncMissionPicker();
   }
-  showStatus("가상의 예시 대화입니다. 화자를 수정하거나 바로 리뷰 초안을 만들어 보세요.");
+  showStatus("가상의 예시 대화예요. 화자를 고치거나 바로 리뷰 초안을 만들어 보세요.");
   const turns = dialogue.map(([role, text], index) => ({ role, text, start: index * 12, end: index * 12 + 11 }));
   revealTurns(turns, true);
   updateControls();
@@ -3261,7 +3346,7 @@ function clearCopyNotice() {
 function showCopyNotice(copied, name) {
   clearCopyNotice();
   $("copyStatus").toggleAttribute("data-toast", copied);
-  $("copyStatus").textContent = copied ? `${name} 복사했어요.` : "텍스트를 선택했어요. ⌘C로 복사해 주세요.";
+  $("copyStatus").textContent = copied ? `${name} 복사했어요.` : "복사할 내용을 선택했어요. ⌘C로 복사해 주세요.";
   if (copied) copyNoticeTimer = setTimeout(clearCopyNotice, 4400);
 }
 
@@ -3362,7 +3447,7 @@ $("memoPanel").addEventListener("keydown", event => {
 });
 $("memoText").addEventListener("input", saveMemo);
 $("memoClear").addEventListener("click", () => {
-  if (!$("memoText").value || !window.confirm("메모를 지울까요? 되돌릴 수 없어요.")) return;
+  if (!$("memoText").value || !window.confirm("메모를 삭제할까요? 삭제하면 되돌릴 수 없어요.")) return;
   $("memoText").value = "";
   saveMemo();
   $("memoText").focus();
