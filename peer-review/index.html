@@ -993,11 +993,8 @@ score는 1~5의 정수입니다. 1 미흡, 3 적절, 5 탁월. id와 score만 �
   }
 }
 
-// What the voices in each span of the recording sound like: a voice print of the span, or, where more
-// than one voice is heard inside it, its parts with a print each.
-async function voicePrints(library, audio, spans) {
-  const rate = 16000;
-  status(2, "목소리 구분 준비 중", { detail: "처음 실행할 때 작은 모델 두 개를 더 내려받아요." });
+// The two models that tell voices apart: one gives a voice print, the other hears where the voice changes.
+async function loadVoiceModels(library) {
   const load = async (kind, id, revision) => [
     await library.AutoProcessor.from_pretrained(id, { revision }),
     await kind.from_pretrained(id, { revision, dtype: "fp32", device: "wasm" })
@@ -1006,6 +1003,13 @@ async function voicePrints(library, audio, spans) {
     "onnx-community/wespeaker-voxceleb-resnet34-LM", "6a61a1833ff2583aabeba044f5c8221f00b67ceb");
   const [framer, turns] = await load(library.AutoModelForAudioFrameClassification,
     "onnx-community/pyannote-segmentation-3.0", "733a93b6473d019a773298e08cefa686894b1854");
+  return { printer, voice, framer, turns };
+}
+
+// What the voices in each span of a stretch of the recording sound like: a voice print of the span, or,
+// where more than one voice is heard inside it, its parts with a print each.
+async function voicePrints({ printer, voice, framer, turns }, audio, spans) {
+  const rate = 16000;
   const print = async (from, to) => {
     // The middle eight seconds of a long stretch are enough to know the voice by.
     const spare = Math.max(0, to - from - 8 * rate) >> 1;
@@ -1041,34 +1045,39 @@ async function voicePrints(library, audio, spans) {
     return found;
   };
   const heard = [];
-  try {
-    for (const [index, [from, to]] of spans.entries()) {
-      const parts = to - from >= 2 * rate ? await stretches(from, to) : [];
-      const one = parts.length > 1 ? { parts: [] } : { print: await print(from, to) };
-      for (const part of one.parts ? parts : []) one.parts.push({ from: part.from, to: part.to, print: await print(part.from, part.to) });
-      heard.push(one);
-      status(2, "목소리 구분 중", { value: 100 * (index + 1) / spans.length, detail: `${index + 1} / ${spans.length}개 구간` });
-    }
-  } finally {
-    await voice.dispose();
-    await turns.dispose();
+  for (const [from, to] of spans) {
+    const parts = to - from >= 2 * rate ? await stretches(from, to) : [];
+    const one = parts.length > 1 ? { parts: [] } : { print: await print(from, to) };
+    for (const part of one.parts ? parts : []) one.parts.push({ from: part.from, to: part.to, print: await print(part.from, part.to) });
+    heard.push(one);
   }
   return heard;
 }
 
-// The speech model stays loaded between pieces; the page hands them out one at a time.
+// The models stay loaded between pieces of work; the page hands those out one at a time. The worker that
+// transcribed goes on to hear the voices, so the voice models are loaded when that is first asked.
+let library;
 let speech;
-// The recording stays with the worker that heard its voices, for writing the cut pieces once more.
-let recording;
+let voices;
 
 self.onmessage = async ({ data }) => {
   try {
-    if (data.kind === "piece") {
-      self.postMessage({ type: "piece", index: data.index, segments: await transcribePiece(speech, data) });
+    // A cut piece that is heard once more is transcribed like any piece of the recording.
+    if (data.kind === "piece" || data.kind === "again") {
+      self.postMessage({ type: data.kind, index: data.index, segments: await transcribePiece(speech, data) });
+      return;
+    }
+    if (data.kind === "voices") {
+      if (!voices) {
+        voices = await loadVoiceModels(library);
+        // Tells the page that the models are in the browser's cache, for the other workers to load.
+        self.postMessage({ type: "warm" });
+      }
+      self.postMessage({ type: "voices", index: data.index, heard: await voicePrints(voices, data.audio, data.spans) });
       return;
     }
     status(data.cpuOnly ? 1 : 0, "브라우저 실행 환경 준비 중", { detail: data.cpuOnly ? "그래픽 처리에서 CPU 처리로 전환했어요." : undefined });
-    const library = await import(runtime);
+    library = await import(runtime);
     library.env.allowLocalModels = false;
     library.env.useBrowserCache = true;
     library.env.backends.onnx.wasm.numThreads = 1;
@@ -1076,49 +1085,6 @@ self.onmessage = async ({ data }) => {
       speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-small",
         "36050c46d777d46dc4b5f43f6d90574fc38f8732", "q8", "wasm", "한국어 전사");
       self.postMessage({ type: "ready" });
-      return;
-    }
-    if (data.kind === "voices") {
-      recording = data.audio;
-      self.postMessage({ type: "more", value: await voicePrints(library, recording, data.spans) });
-      return;
-    }
-    if (data.kind === "again") {
-      const texts = [];
-      if (data.spans.length) {
-        speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-small",
-          "36050c46d777d46dc4b5f43f6d90574fc38f8732", "q8", "wasm", "한국어 전사");
-        // The speech model takes as long for two seconds as for thirty, so the pieces are heard several at a
-        // time, two seconds of silence apart. What it writes is given to the piece it was mostly heard in.
-        // Its times can be more than a second out, so only writing that lies well inside two pieces is
-        // taken for unclear, and those pieces get no text.
-        const rate = 16000;
-        for (let next = 0; next < data.spans.length;) {
-          status(2, "자른 구간의 전사문 맞추는 중", { value: 100 * next / data.spans.length });
-          const placed = [];
-          let length = 0;
-          for (; next < data.spans.length; next++) {
-            const [from, to] = data.spans[next];
-            if (placed.length && length + to - from > 28 * rate) break;
-            placed.push({ index: next, from, at: length, to: length + to - from });
-            length += to - from + 2 * rate;
-          }
-          const together = new Float32Array(length);
-          for (const piece of placed) together.set(recording.subarray(piece.from, piece.from + piece.to - piece.at), piece.at);
-          for (const piece of placed) texts[piece.index] = "";
-          for (const written of await transcribePiece(speech, { offset: 0, audio: together })) {
-            const over = placed.map(piece => Math.min(written.end * rate, piece.to) - Math.max(written.start * rate, piece.at));
-            const most = over.indexOf(Math.max(...over));
-            if (over[most] <= 0) continue;
-            const unclear = placed.filter((piece, at) => at !== most && over[at] > 0.5 * over[most]);
-            for (const piece of [placed[most], ...unclear]) {
-              if (unclear.length || texts[piece.index] === null) texts[piece.index] = null;
-              else texts[piece.index] += ` ${written.text}`;
-            }
-          }
-        }
-      }
-      self.postMessage({ type: "result", result: texts });
       return;
     }
     const engine = !data.cpuOnly && await navigator.gpu?.requestAdapter().catch(() => null) ? "webgpu" : "wasm";
@@ -2975,8 +2941,7 @@ function revealTurns(turns, demo = false) {
   $("speakerHeading").focus();
 }
 
-// `more` answers a worker that reports part of its work and waits to be told what to do next.
-function runWorker(task, transfer = [], more) {
+function runWorker(task, transfer = []) {
   const source = new Blob([$("inferenceWorker").textContent], { type: "text/javascript" });
   const url = URL.createObjectURL(source);
   return new Promise((resolve, reject) => {
@@ -2999,13 +2964,6 @@ function runWorker(task, transfer = [], more) {
     worker.onmessage = ({ data }) => {
       if (data.type === "status") showJobProgress(data);
       if (data.type === "result") finish(resolve, data.result);
-      if (data.type === "more") {
-        try {
-          worker.postMessage(more(data.value));
-        } catch (error) {
-          finish(reject, error);
-        }
-      }
       if (data.type === "retryCpu") finish(resolve, null);
       if (data.type === "error") finish(reject, new Error(data.message));
     };
@@ -3043,99 +3001,149 @@ function cutRecording(pcm, target) {
   return cuts;
 }
 
-// Transcribes the pieces on several workers at once. Each worker runs on one core, and two cores are
-// left for the page; a test showed no gain past four workers.
-function transcribeInPieces(pcm) {
-  const rate = 16000;
+// Workers that each hold the speech model, kept from the transcription until the voices are told apart so
+// that every kind of work is shared out among them. Each worker runs on one core, and two cores are left
+// for the page; a test showed no gain past four workers. `share` hands the jobs of one round to the workers
+// and gives back their answers in the order of the jobs. A job says what to `send` when a worker takes it,
+// and how much of the round it is (`weight`); `report` is told how much is done and by how many workers.
+// In a `cold` round the workers must load models first: one worker goes ahead, and the others follow once
+// the models are in the browser's cache, so they are downloaded only once.
+function speechWorkers() {
   const most = Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 2));
-  // A short recording is cut smaller so that every worker has a piece.
-  const target = Math.round(Math.min(120, Math.max(45, pcm.length / rate / most)) * rate);
-  const cuts = cutRecording(pcm, target);
-  const waiting = cuts.slice(0, -1).map((start, index) => ({ index, start, end: cuts[index + 1] }));
-  const total = waiting.length;
-  const count = Math.min(most, total);
   const url = URL.createObjectURL(new Blob([$("inferenceWorker").textContent], { type: "text/javascript" }));
-  return new Promise((resolve, reject) => {
-    const held = new Map();
-    const results = [];
-    let finished = 0;
-    let heard = 0;
-    let settled = false;
-    const finish = (callback, value) => {
-      if (settled) return;
-      settled = true;
-      delete state.active.cancel;
-      for (const worker of held.keys()) worker.terminate();
-      URL.revokeObjectURL(url);
-      callback(value);
-    };
-    state.active.cancel = () => finish(reject, new DOMException("Cancelled", "AbortError"));
-    const report = () => showJobProgress({
-      phase: 2, message: "한국어 전사 중", value: 100 * heard / pcm.length,
-      detail: `전사 완료한 오디오 ${Math.floor(heard / rate)}초 / ${Math.ceil(pcm.length / rate)}초`
-        + (count > 1 ? ` · ${count}개로 나눠 동시에 처리` : "")
-    });
-    const give = worker => {
-      const piece = waiting.shift() ?? null;
-      held.set(worker, piece);
-      if (!piece) return;
-      const audio = pcm.slice(piece.start, piece.end);
-      worker.postMessage({ kind: "piece", index: piece.index, offset: piece.start / rate, audio }, [audio.buffer]);
-    };
-    // A worker that stops leaves its piece to the others; the job fails only when none is left.
-    const drop = (worker, error) => {
-      if (settled) return;
-      const piece = held.get(worker);
-      held.delete(worker);
-      worker.terminate();
-      if (!held.size) {
-        finish(reject, error);
-        return;
+  const held = new Map();
+  const ready = new Set();
+  let round = null;
+  // Why the workers are gone, when they are.
+  let gone = null;
+  const close = (reason = new DOMException("Cancelled", "AbortError")) => {
+    if (gone) return;
+    gone = reason;
+    delete state.active?.cancel;
+    for (const worker of held.keys()) worker.terminate();
+    URL.revokeObjectURL(url);
+  };
+  const fail = error => {
+    const failed = round;
+    round = null;
+    close(error);
+    failed?.reject(error);
+  };
+  state.active.cancel = () => fail(new DOMException("Cancelled", "AbortError"));
+  const give = worker => {
+    const waits = !round || (round.cold && [...held.values()].some(Boolean));
+    const job = waits ? null : round.waiting.shift() ?? null;
+    held.set(worker, job);
+    if (!job) return;
+    const [message, transfer] = job.send();
+    worker.postMessage({ ...message, index: job.index }, transfer);
+  };
+  const giveIdle = () => {
+    for (const [worker, job] of held) if (!job && ready.has(worker)) give(worker);
+  };
+  // A worker that stops leaves its job to the others; the round fails only when none is left.
+  const drop = (worker, error) => {
+    if (gone) return;
+    const job = held.get(worker);
+    held.delete(worker);
+    ready.delete(worker);
+    worker.terminate();
+    if (!held.size) {
+      fail(error);
+      return;
+    }
+    if (!job) return;
+    round.waiting.unshift(job);
+    giveIdle();
+  };
+  const start = (first, count) => {
+    let worker;
+    try {
+      // Classic blob workers also load when Chrome opens this page from Finder.
+      worker = new Worker(url);
+    } catch (error) {
+      if (first) fail(error);
+      return;
+    }
+    held.set(worker, null);
+    worker.onmessage = ({ data }) => {
+      if (data.type === "status" && first && !ready.has(worker)) showJobProgress(data);
+      if (data.type === "ready") {
+        ready.add(worker);
+        if (first) {
+          round?.report();
+          // The others start once the model is in the browser's cache, so it is downloaded only once.
+          for (let extra = 1; extra < count; extra++) start(false);
+        }
+        give(worker);
       }
-      if (!piece) return;
-      waiting.unshift(piece);
-      const idle = [...held].find(([, holding]) => !holding);
-      if (idle) give(idle[0]);
-    };
-    const start = first => {
-      let worker;
-      try {
-        // Classic blob workers also load when Chrome opens this page from Finder.
-        worker = new Worker(url);
-      } catch (error) {
-        if (first) finish(reject, error);
-        return;
+      if (data.type === "warm" && round?.cold) {
+        round.cold = false;
+        giveIdle();
       }
-      let ready = false;
-      held.set(worker, null);
-      worker.onmessage = ({ data }) => {
-        if (data.type === "status" && first && !ready) showJobProgress(data);
-        if (data.type === "ready") {
-          ready = true;
-          if (first) {
-            report();
-            // The others start once the model is in the browser's cache, so it is downloaded only once.
-            for (let extra = 1; extra < count; extra++) start(false);
-          }
+      if (["piece", "voices", "again"].includes(data.type)) {
+        const job = held.get(worker);
+        held.set(worker, null);
+        round.results[job.index] = data;
+        round.done += job.weight;
+        round.report();
+        if (--round.left) {
           give(worker);
+          return;
         }
-        if (data.type === "piece") {
-          const piece = held.get(worker);
-          results[data.index] = data.segments;
-          heard += piece.end - piece.start;
-          finished++;
-          report();
-          if (finished === total) finish(resolve, { segments: results.flat(), workers: count });
-          else give(worker);
-        }
-        if (data.type === "error") drop(worker, new Error(data.message));
-      };
-      worker.onerror = event => drop(worker, new Error(event.message || "브라우저 작업을 시작하지 못했어요. 다시 시도를 눌러 주세요."));
-      worker.onmessageerror = () => drop(worker, new Error("브라우저 작업의 응답을 읽지 못했어요. 다시 시도를 눌러 주세요."));
-      worker.postMessage({ kind: "transcribe" });
+        const finished = round;
+        round = null;
+        finished.resolve(finished.results);
+      }
+      if (data.type === "error") drop(worker, new Error(data.message));
     };
-    start(true);
+    worker.onerror = event => drop(worker, new Error(event.message || "브라우저 작업을 시작하지 못했어요. 다시 시도를 눌러 주세요."));
+    worker.onmessageerror = () => drop(worker, new Error("브라우저 작업의 응답을 읽지 못했어요. 다시 시도를 눌러 주세요."));
+    worker.postMessage({ kind: "transcribe" });
+  };
+  const share = (jobs, report, cold = false) => new Promise((resolve, reject) => {
+    if (gone) {
+      reject(gone);
+      return;
+    }
+    if (!jobs.length) {
+      resolve([]);
+      return;
+    }
+    const count = held.size || Math.min(most, jobs.length);
+    round = {
+      waiting: jobs.map((job, index) => ({ ...job, index })), results: [], left: jobs.length, done: 0, cold, resolve, reject,
+      report: () => report(round.done, count)
+    };
+    if (!held.size) {
+      start(true, count);
+      return;
+    }
+    round.report();
+    giveIdle();
   });
+  return { most, share, close, count: () => held.size };
+}
+
+// Transcribes the recording in pieces, several at once.
+async function transcribeInPieces(workers, pcm) {
+  const rate = 16000;
+  // A short recording is cut smaller so that every worker has a piece.
+  const target = Math.round(Math.min(120, Math.max(45, pcm.length / rate / workers.most)) * rate);
+  const cuts = cutRecording(pcm, target);
+  const jobs = cuts.slice(0, -1).map((start, index) => ({
+    weight: cuts[index + 1] - start,
+    send() {
+      const audio = pcm.slice(start, cuts[index + 1]);
+      return [{ kind: "piece", offset: start / rate, audio }, [audio.buffer]];
+    }
+  }));
+  const answers = await workers.share(jobs, (heard, count) => showJobProgress({
+    phase: 2, message: "한국어 전사 중", value: 100 * heard / pcm.length,
+    detail: `전사 완료한 오디오 ${Math.floor(heard / rate)}초 / ${Math.ceil(pcm.length / rate)}초`
+      + (count > 1 ? ` · ${count}개로 나눠 동시에 처리` : "")
+  }));
+  return answers.flatMap(answer => answer.segments);
 }
 
 // Cuts a segment's words where the voice changes. Each share tells how far through the words a change
@@ -3329,21 +3337,117 @@ function dropEmptied(sorted) {
   };
 }
 
-// Listens to the voices of the recording, which is handed over to the worker. When this fails the speakers
-// are still guessed from the words, so only a cancel is passed on.
-async function hearVoices(pcm, segments) {
+// Shares the spans out in stretches of the recording, one for a worker to hear at a time: neighbouring
+// spans, about twenty seconds of them, and the second before and after that the hearing reaches for.
+function voiceStretches(spans, length) {
   const rate = 16000;
-  // The recording is gone from here once the worker has it, so its length is kept.
-  const length = pcm.length;
-  const span = ({ start, end }) => [Math.max(0, Math.round(start * rate)), Math.min(length, Math.round(end * rate))];
+  const stretches = [];
+  let open = null;
+  for (const [from, to] of spans) {
+    if (!open || open.heard >= 20 * rate) stretches.push(open = { spans: [], from: Infinity, to: 0, heard: 0 });
+    open.spans.push([from, to]);
+    open.heard += to - from;
+    open.from = Math.min(open.from, Math.max(0, from - rate));
+    open.to = Math.max(open.to, Math.min(length, to + rate));
+  }
+  return stretches;
+}
+
+// Lays the pieces that are written once more into hearings. The speech model takes nearly as long for two
+// seconds as for thirty, so the pieces are heard several at a time, two seconds of silence apart, in as few
+// hearings as hold them; but no fewer than there are workers to hear them, since less speech is sooner written.
+function joinPieces(spans, workers) {
+  const rate = 16000;
+  const hearings = [];
+  for (const [index, [from, to]] of spans.entries()) {
+    let hearing = hearings.length < workers ? null
+      : hearings.reduce((least, one) => one.length < least.length ? one : least);
+    if (!hearing || hearing.length + to - from > 28 * rate) hearings.push(hearing = { length: 0, placed: [] });
+    hearing.placed.push({ index, from, at: hearing.length, to: hearing.length + to - from });
+    hearing.length += to - from + 2 * rate;
+  }
+  return hearings;
+}
+
+// What was written for each piece in those hearings: `written` has the segments of each hearing. Writing is
+// given to the piece it was mostly heard in. Its times can be more than a second out, so only writing that
+// lies well inside two pieces is taken for unclear, and those pieces get no text.
+function piecesWritten(hearings, written) {
+  const rate = 16000;
+  const texts = [];
+  hearings.forEach(({ placed }, hearing) => {
+    for (const piece of placed) texts[piece.index] = "";
+    for (const segment of written[hearing]) {
+      const over = placed.map(piece => Math.min(segment.end * rate, piece.to) - Math.max(segment.start * rate, piece.at));
+      const most = over.indexOf(Math.max(...over));
+      if (over[most] <= 0) continue;
+      const unclear = placed.filter((piece, at) => at !== most && over[at] > 0.5 * over[most]);
+      for (const piece of [placed[most], ...unclear]) {
+        if (unclear.length || texts[piece.index] === null) texts[piece.index] = null;
+        else texts[piece.index] += ` ${segment.text}`;
+      }
+    }
+  });
+  return texts;
+}
+
+// Has the pieces at `spans` written once more. `hear` is given the hearings and answers with the segments
+// written for each. The speech model may stop writing at a silence and leave the pieces after it unwritten,
+// so a piece it wrote nothing for is heard again at the start of a hearing, where it cannot be passed over.
+async function writeAgain(spans, workers, hear) {
+  const texts = [];
+  for (let waiting = spans.map((_, index) => index); waiting.length;) {
+    const hearings = joinPieces(waiting.map(index => spans[index]), workers);
+    const written = piecesWritten(hearings, await hear(hearings));
+    const unwritten = [];
+    for (const { placed } of hearings) {
+      for (const [at, piece] of placed.entries()) {
+        texts[waiting[piece.index]] = written[piece.index];
+        if (at && written[piece.index] === "") unwritten.push(waiting[piece.index]);
+      }
+    }
+    waiting = unwritten;
+  }
+  return texts;
+}
+
+// Listens to the voices of the recording on the workers that transcribed it. When this fails the speakers
+// are still guessed from the words, so only a cancel is passed on.
+async function hearVoices(workers, pcm, segments) {
+  const rate = 16000;
+  const span = ({ start, end }) => [Math.max(0, Math.round(start * rate)), Math.min(pcm.length, Math.round(end * rate))];
   const spans = segments.map(span);
+  const together = count => count > 1 ? ` · ${count}개로 나눠 동시에 처리` : "";
   let sorted = { segments, voices: null, cut: [] };
   try {
-    const written = await runWorker({ kind: "voices", audio: pcm, spans }, [pcm.buffer], heard => {
-      sorted = sortVoices(segments, spans, heard);
-      return { kind: "again", spans: piecesAgain(sorted).map(at => span(sorted.segments[at])) };
-    });
-    if (written) {
+    const stretches = voiceStretches(spans, pcm.length);
+    const answers = await workers.share(stretches.map(stretch => ({
+      weight: stretch.spans.length,
+      send() {
+        const audio = pcm.slice(stretch.from, stretch.to);
+        return [{ kind: "voices", audio, spans: stretch.spans.map(([from, to]) => [from - stretch.from, to - stretch.from]) }, [audio.buffer]];
+      }
+    })), (done, count) => showJobProgress({
+      phase: 2, message: "목소리 구분 중", value: 100 * done / spans.length,
+      detail: done ? `${done} / ${spans.length}개 구간${together(count)}` : "처음 실행할 때 작은 모델 두 개를 더 내려받아요."
+    }), true);
+    // The workers counted from the start of their stretch.
+    const heard = answers.flatMap((answer, at) => answer.heard.map(one => one.parts
+      ? { parts: one.parts.map(part => ({ ...part, from: part.from + stretches[at].from, to: part.to + stretches[at].from })) } : one));
+    sorted = sortVoices(segments, spans, heard);
+    const pieces = piecesAgain(sorted).map(at => span(sorted.segments[at]));
+    if (pieces.length) {
+      const written = await writeAgain(pieces, workers.count(), async hearings => (await workers.share(hearings.map(hearing => ({
+        weight: 1,
+        send() {
+          const audio = new Float32Array(hearing.length);
+          for (const piece of hearing.placed) audio.set(pcm.subarray(piece.from, piece.from + piece.to - piece.at), piece.at);
+          return [{ kind: "again", offset: 0, audio }, [audio.buffer]];
+        }
+      })), (done, count) => showJobProgress({
+        phase: 2, message: "자른 구간의 전사문 맞추는 중", value: 100 * done / hearings.length,
+        detail: `${done} / ${hearings.length}묶음${together(count)}`
+      }))).map(answer => answer.segments));
       settleCuts(sorted, written);
       sorted = dropEmptied(sorted);
     }
@@ -3807,10 +3911,16 @@ $("transcribe").addEventListener("click", () => {
     const began = performance.now();
     const pcm = await decodeAudio(file);
     if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
-    const written = joinBrokenSentences(cleanRepeats((await transcribeInPieces(pcm)).segments));
-    if (!written.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
     const length = pcm.length / 16000;
-    const { segments: result, voices } = await hearVoices(pcm, written);
+    const workers = speechWorkers();
+    let result, voices;
+    try {
+      const written = joinBrokenSentences(cleanRepeats(await transcribeInPieces(workers, pcm)));
+      if (!written.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
+      ({ segments: result, voices } = await hearVoices(workers, pcm, written));
+    } finally {
+      workers.close();
+    }
     // Shown with the result, so how fast this device transcribes can be told from the screen.
     const pace = ` 녹음 ${spoken(length)}를 ${spoken((performance.now() - began) / 1000)} 만에 전사했어요.`;
     return () => {
