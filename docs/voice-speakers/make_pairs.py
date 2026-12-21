@@ -34,14 +34,17 @@ for a, b in pairs:
         brief = rng.random() < 0.25
         for _ in range(1 if brief else rng.randint(1, 3)):
             if not left[who]: break
-            audio = clip(left[who].pop())
+            row = left[who].pop()
+            audio = clip(row)
             if brief: audio = audio[: int(rng.uniform(0.6, 1.5) * 16000)]
-            truth.append({"speaker": turn % 2, "start": round(at, 2), "end": round(at + len(audio) / 16000, 2), "brief": brief})
+            # 짧게 자른 것은 문장의 앞머리만 들리므로 글을 적지 않는다.
+            truth.append({"speaker": turn % 2, "start": round(at, 2), "end": round(at + len(audio) / 16000, 2), "brief": brief,
+                          "text": "" if brief else row["text"]})
             gap = int(rng.uniform(0.3, 0.6) * 16000)
             parts += [audio, np.zeros(gap, dtype=np.float32)]
             at += (len(audio) + gap) / 16000
         turn += 1
     name = f"{a}-{b}"
     sf.write(out / f"{name}.wav", np.concatenate(parts), 16000)
-    (out / f"{name}.truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
+    (out / f"{name}.truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{name}: {len(truth)}개 구간, {at:.0f}초")
