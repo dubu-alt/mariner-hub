@@ -23,8 +23,8 @@ function grab(name) {
   for (;; i++) { if (html[i] === "{") depth++; if (html[i] === "}" && --depth === 0) break; }
   return html.slice(at, i + 1);
 }
-// 어느 구간을 자를지는 페이지의 함수가 정한다.
-const sorting = html.match(/^const lettersIn = .*$/mu)[0] + "\n" + ["splitVoices", "cutWords", "sortVoices", "piecesAgain"].map(grab).join("\n");
+// 어느 구간을 자를지, 워커에 무엇을 나눠 맡길지는 페이지의 함수가 정한다.
+const sorting = html.match(/^const lettersIn = .*$/mu)[0] + "\n" + ["splitVoices", "cutWords", "sortVoices", "piecesAgain", "voiceStretches", "joinPieces", "piecesWritten"].map(grab).join("\n") + "\nasync " + grab("writeAgain");
 const server = createServer((request, response) => {
   const file = audios.find(path => "/" + basename(path) === decodeURIComponent(request.url));
   if (file) response.writeHead(200).end(readFileSync(file));
@@ -71,32 +71,47 @@ for (const audio of audios) {
   const timeline = given.timeline ?? given;
   const truth = given.segments ?? given;
   const result = await page.evaluate(async ({ source, sorting, file, truth }) => {
-    const [sortVoices, piecesAgain] = new Function(sorting + "\nreturn [sortVoices, piecesAgain];")();
+    const [sortVoices, piecesAgain, voiceStretches, writeAgain] = new Function(sorting
+      + "\nreturn [sortVoices, piecesAgain, voiceStretches, writeAgain];")();
     const bytes = await (await fetch(file)).arrayBuffer();
     const decoded = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(bytes);
     const audio = decoded.getChannelData(0);
-    const spans = truth.map(({ start, end }) => [Math.round(start * 16000), Math.min(audio.length, Math.round(end * 16000))]);
-    const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    const span = ({ start, end }) => [Math.round(start * 16000), Math.min(audio.length, Math.round(end * 16000))];
+    const spans = truth.map(span);
+    const worker = new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
+    // 페이지처럼 워커 하나에 일을 하나씩 맡기고 답을 기다린다.
+    const ask = (message, answer) => new Promise((done, fail) => {
+      worker.onmessage = ({ data }) => {
+        if (data.type === answer) done(data);
+        if (data.type === "error") fail(new Error(data.message));
+      };
+      worker.onerror = event => fail(new Error(event.message));
+      worker.postMessage(message);
+    });
+    await ask({ kind: "transcribe" }, "ready");
     const began = performance.now();
     // 정답 구간에는 글이 없어서, 자를 수 있게 길이에 맞춘 낱말을 넣는다.
     const segments = truth.map(segment => ({ ...segment, text: segment.text || "가 ".repeat(Math.max(1, Math.round((segment.end - segment.start) * 3))).trim() }));
-    let heard, pieces;
-    const again = await new Promise((done, fail) => {
-      const worker = new Worker(url);
-      worker.onmessage = ({ data }) => {
-        if (data.type === "more") {
-          heard = data.value;
-          const sorted = sortVoices(segments, spans, heard);
-          pieces = piecesAgain(sorted).map(at => sorted.segments[at])
-            .map(({ start, end }) => [Math.round(start * 16000), Math.min(audio.length, Math.round(end * 16000))]);
-          worker.postMessage({ kind: "again", spans: pieces });
-        }
-        if (data.type === "result") { worker.terminate(); done(data.result); }
-        if (data.type === "error") { worker.terminate(); fail(new Error(data.message)); }
-      };
-      worker.onerror = event => fail(new Error(event.message));
-      worker.postMessage({ kind: "voices", audio, spans });
+    const heard = [];
+    for (const stretch of voiceStretches(spans, audio.length)) {
+      const answer = await ask({ kind: "voices", audio: audio.slice(stretch.from, stretch.to),
+        spans: stretch.spans.map(([from, to]) => [from - stretch.from, to - stretch.from]) }, "voices");
+      heard.push(...answer.heard.map(one => one.parts
+        ? { parts: one.parts.map(part => ({ ...part, from: part.from + stretch.from, to: part.to + stretch.from })) } : one));
+    }
+    const sorted = sortVoices(segments, spans, heard);
+    const pieces = piecesAgain(sorted).map(at => span(sorted.segments[at]));
+    // 페이지는 워커 수만큼 묶음을 나눈다. 여기서는 워커가 둘인 것으로 친다.
+    const again = await writeAgain(pieces, 2, async hearings => {
+      const written = [];
+      for (const hearing of hearings) {
+        const together = new Float32Array(hearing.length);
+        for (const piece of hearing.placed) together.set(audio.subarray(piece.from, piece.from + piece.to - piece.at), piece.at);
+        written.push((await ask({ kind: "again", offset: 0, audio: together }, "again")).segments);
+      }
+      return written;
     });
+    worker.terminate();
     const plain = print => print && Array.from(print, value => Math.round(value * 1e5) / 1e5);
     return { seconds: (performance.now() - began) / 1000, audioSeconds: audio.length / 16000, spans, segments, pieces, again,
       heard: heard.map(one => ({ print: plain(one.print ?? null), parts: one.parts?.map(part => ({ ...part, print: plain(part.print) })) })) };
