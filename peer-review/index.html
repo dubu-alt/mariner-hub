@@ -905,7 +905,7 @@ async function transcribePiece(model, { offset, audio }) {
   const seconds = audio.length / 16000;
   const output = await model(audio, {
     language: "ko", task: "transcribe", return_timestamps: true,
-    chunk_length_s: 25, stride_length_s: 4
+    chunk_length_s: 30, stride_length_s: 5
   });
   const segments = [];
   for (const chunk of output.chunks ?? []) {
