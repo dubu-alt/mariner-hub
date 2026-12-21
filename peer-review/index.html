@@ -623,7 +623,7 @@
     <h2 id="speakerHeading" tabindex="-1">전사문과 화자 확인</h2>
     <p class="muted">시간 버튼으로 원음을 확인하고, 각 구간의 화자와 전사문을 고치세요. 두 사람이 한 구간에 있으면 전사문 속 경계에 커서를 놓고 나누세요.</p>
     <div id="guessedTurnsNote" class="notice" hidden>
-      <span>‘추정’이 붙은 화자는 문장 단서로 나눈 거예요. 질문하거나 설명을 요청한 구간은 평가자, 나머지는 평가받는 사람으로 봤어요. 틀린 구간은 고쳐 주세요.</span>
+      <span>‘추정’이 붙은 화자는 목소리와 문장 단서로 나눈 거예요. 두 사람의 목소리가 구분되면 목소리로 나누고, 질문하거나 설명을 요청하는 말이 많은 쪽을 평가자로 봤어요. 틀린 구간은 고쳐 주세요.</span>
       <button id="confirmSpeakers" type="button">남은 추정 그대로 확정</button>
     </div>
     <audio id="player" controls preload="metadata" hidden></audio>
@@ -649,7 +649,7 @@
     </fieldset>
     <p class="muted hint">두 사람의 초안을 함께 만들었어요. 상대방 초안은 위에서 골라 복사해 전해 주세요. 한쪽을 고쳐도 다른 쪽은 그대로예요.</p>
     <div id="guessNote" class="notice" hidden>
-      <span>화자를 문장 단서로 추정해 만든 초안이에요. 인용한 발언이 누구 말인지 확인해 주세요.</span>
+      <span>화자를 추정해 만든 초안이에요. 인용한 발언이 누구 말인지 확인해 주세요.</span>
       <button class="to-speakers" type="button">화자 확인하기</button>
     </div>
     <p id="reviewNote" class="muted"></p>
@@ -733,13 +733,21 @@
   </section>
   <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 삭제할 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
-<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-6">
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-7">
   <div class="updates-head">
     <h2 id="updatesHeading">업데이트 내역</h2>
     <button id="updatesClose" type="button">닫기</button>
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>목소리로 화자 나누기</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="new">새 기능</span>두 사람의 목소리가 구분되면 목소리로 화자를 나눠요. 평가받는 사람이 되묻는 말도 목소리대로 들어가요.</li>
+        <li><span class="kind" data-kind="new">새 기능</span>두 사람의 말이 한 구간에 섞여 있으면 목소리가 바뀌는 곳에서 구간을 나눠요.</li>
+        <li><span class="kind" data-kind="better">개선</span>목소리가 구분되지 않으면 전처럼 문장 단서로 추정해요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>화자 추정 다듬기</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
       <ul>
         <li><span class="kind" data-kind="better">개선</span>질문이 아니어도 “같이 볼게요”, “잘하셨네요”, “맞아요”처럼 평가자가 하는 말을 평가자로 추정해요.</li>
