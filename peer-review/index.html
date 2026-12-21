@@ -1058,6 +1058,8 @@ async function voicePrints(library, audio, spans) {
 
 // The speech model stays loaded between pieces; the page hands them out one at a time.
 let speech;
+// The recording stays with the worker that heard its voices, for writing the cut pieces once more.
+let recording;
 
 self.onmessage = async ({ data }) => {
   try {
@@ -1077,7 +1079,46 @@ self.onmessage = async ({ data }) => {
       return;
     }
     if (data.kind === "voices") {
-      self.postMessage({ type: "result", result: await voicePrints(library, data.audio, data.spans) });
+      recording = data.audio;
+      self.postMessage({ type: "more", value: await voicePrints(library, recording, data.spans) });
+      return;
+    }
+    if (data.kind === "again") {
+      const texts = [];
+      if (data.spans.length) {
+        speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-small",
+          "36050c46d777d46dc4b5f43f6d90574fc38f8732", "q8", "wasm", "한국어 전사");
+        // The speech model takes as long for two seconds as for thirty, so the pieces are heard several at a
+        // time, two seconds of silence apart. What it writes is given to the piece it was mostly heard in.
+        // Its times can be more than a second out, so only writing that lies well inside two pieces is
+        // taken for unclear, and those pieces get no text.
+        const rate = 16000;
+        for (let next = 0; next < data.spans.length;) {
+          status(2, "자른 구간의 전사문 맞추는 중", { value: 100 * next / data.spans.length });
+          const placed = [];
+          let length = 0;
+          for (; next < data.spans.length; next++) {
+            const [from, to] = data.spans[next];
+            if (placed.length && length + to - from > 28 * rate) break;
+            placed.push({ index: next, from, at: length, to: length + to - from });
+            length += to - from + 2 * rate;
+          }
+          const together = new Float32Array(length);
+          for (const piece of placed) together.set(recording.subarray(piece.from, piece.from + piece.to - piece.at), piece.at);
+          for (const piece of placed) texts[piece.index] = "";
+          for (const written of await transcribePiece(speech, { offset: 0, audio: together })) {
+            const over = placed.map(piece => Math.min(written.end * rate, piece.to) - Math.max(written.start * rate, piece.at));
+            const most = over.indexOf(Math.max(...over));
+            if (over[most] <= 0) continue;
+            const unclear = placed.filter((piece, at) => at !== most && over[at] > 0.5 * over[most]);
+            for (const piece of [placed[most], ...unclear]) {
+              if (unclear.length || texts[piece.index] === null) texts[piece.index] = null;
+              else texts[piece.index] += ` ${written.text}`;
+            }
+          }
+        }
+      }
+      self.postMessage({ type: "result", result: texts });
       return;
     }
     const engine = !data.cpuOnly && await navigator.gpu?.requestAdapter().catch(() => null) ? "webgpu" : "wasm";
@@ -2934,7 +2975,8 @@ function revealTurns(turns, demo = false) {
   $("speakerHeading").focus();
 }
 
-function runWorker(task, transfer = []) {
+// `more` answers a worker that reports part of its work and waits to be told what to do next.
+function runWorker(task, transfer = [], more) {
   const source = new Blob([$("inferenceWorker").textContent], { type: "text/javascript" });
   const url = URL.createObjectURL(source);
   return new Promise((resolve, reject) => {
@@ -2957,6 +2999,13 @@ function runWorker(task, transfer = []) {
     worker.onmessage = ({ data }) => {
       if (data.type === "status") showJobProgress(data);
       if (data.type === "result") finish(resolve, data.result);
+      if (data.type === "more") {
+        try {
+          worker.postMessage(more(data.value));
+        } catch (error) {
+          finish(reject, error);
+        }
+      }
       if (data.type === "retryCpu") finish(resolve, null);
       if (data.type === "error") finish(reject, new Error(data.message));
     };
@@ -3123,10 +3172,12 @@ function sortVoices(segments, spans, heard) {
   const items = heard.flatMap((one, index) =>
     (one.parts ?? [{ from: spans[index][0], to: spans[index][1], print: one.print }]).map(part => ({ ...part, index })));
   const split = splitVoices(items.map(item => item.print), items.map(item => item.to - item.from >= 1.5 * rate));
-  if (!split || split.apart < 0.25) return { segments, voices: null };
+  if (!split || split.apart < 0.25) return { segments, voices: null, cut: [] };
   items.forEach((item, at) => Object.assign(item, { group: split.groups[at], margin: split.margins[at] }));
   const voices = { apart: split.apart, groups: [], margins: [] };
   const sorted = [];
+  // Where the pieces of each cut segment are: the first of them, and how many.
+  const cut = [];
   const keep = (segment, { group = null, margin = 0 } = {}) => {
     sorted.push(segment);
     voices.groups.push(group);
@@ -3159,25 +3210,148 @@ function sortVoices(segments, spans, heard) {
       keep(segment, runs.reduce((long, run) => !long || run.to - run.from > long.to - long.from ? run : long, null) ?? parts[0]);
       return;
     }
-    const edges = [segment.start, ...cuts.map(cut => cut / rate), segment.end];
+    cut.push([sorted.length, words.length]);
+    const edges = [segment.start, ...cuts.map(moment => moment / rate), segment.end];
     words.forEach((text, at) => keep({ ...segment, text, start: edges[at], end: edges[at + 1], marks: undefined }, runs[at]));
   });
-  return { segments: sorted, voices };
+  return { segments: sorted, voices, cut };
+}
+
+// How many letters two rows of letters share, in the same order.
+function sharedLetters(a, b) {
+  let row = new Array(b.length + 1).fill(0);
+  for (const letter of a) {
+    const next = [0];
+    for (let at = 1; at <= b.length; at++) next[at] = letter === b[at - 1] ? row[at - 1] + 1 : Math.max(row[at], next[at - 1]);
+    row = next;
+  }
+  return row[b.length];
+}
+
+// The pieces of cut segments that are written once more from their own sound, to place the cuts in the
+// words: all but the longest of each cut segment, which keeps the words the others leave.
+function piecesAgain(sorted) {
+  const { segments, cut } = sorted;
+  return cut.flatMap(([first, count]) => {
+    const lengths = segments.slice(first, first + count).map(piece => piece.end - piece.start);
+    const longest = lengths.indexOf(Math.max(...lengths));
+    return lengths.map((_, at) => first + at).filter(at => at !== first + longest);
+  });
+}
+
+// Moves the cuts in a cut segment's words to where they belong. `again` has, for each piece that was
+// written once more, that writing, and undefined for the piece that was not. The words are parted so that
+// each written piece shares the most letters with its part and has the fewest besides; a piece whose
+// writing is found nowhere in the words gets none of them. The times of a segment are not exact, so the
+// first piece may lack the segment's first words and the last piece its last; those are not held against
+// it. What was written again is only compared with: a piece heard alone, without the talk before it, is
+// written less well. When the parts and the writings have too little in common the cuts stay where they were.
+function settleWords(texts, again) {
+  const letters = text => [...text.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase()];
+  const words = texts.join(" ").split(/\s+/u);
+  const targets = again.map(text => text === undefined ? null : letters(text));
+  const now = texts.map(text => text.split(/\s+/u).length).map((count, at, counts) => counts.slice(0, at + 1).reduce((sum, one) => sum + one, 0));
+  // most[piece][end]: the best the pieces up to this one can do when they take the words up to `end`.
+  const most = [new Map([[0, { worth: 0, shared: 0, taken: 0, asked: 0 }]])];
+  targets.forEach((target, piece) => {
+    const reached = new Map();
+    for (const [start, before] of most[piece]) {
+      // The last piece takes all the words that are left.
+      for (let end = piece < targets.length - 1 ? (target ? start : start + 1) : words.length; end <= words.length; end++) {
+        if (!target && end === start) continue;
+        let part = [];
+        let shared = 0;
+        for (let skip = 0; target && skip < end - start; skip++) {
+          const tried = letters((piece ? words.slice(start, end - skip) : words.slice(start + skip, end)).join(""));
+          const found = sharedLetters(tried, target);
+          if (!skip || 2 * found - tried.length > 2 * shared - part.length) [part, shared] = [tried, found];
+          // Only the piece at an end of the segment may leave words out, and only on its outer side.
+          if (piece && piece < targets.length - 1) break;
+        }
+        // A cut that already agrees is kept when another place is no better, and a piece takes words only
+        // when more than half their letters are its own: a few letters agree by chance. A cut after the
+        // end of a sentence is worth a short word that was written differently the second time.
+        const closes = end > start && end < words.length && /[.?!]$/u.test(words[end - 1]);
+        const worth = before.worth + 2 * shared - part.length - (part.length ? 0.5 : 0)
+          + (end === now[piece] ? 0.5 : 0) + (closes ? 1.5 : 0);
+        if (reached.has(end) && worth <= reached.get(end).worth) continue;
+        reached.set(end, { worth, start, shared: before.shared + shared, taken: before.taken + part.length,
+          asked: before.asked + (part.length ? target.length : 0) });
+      }
+    }
+    most.push(reached);
+  });
+  const whole = most.at(-1).get(words.length);
+  // The words may lack much of what a piece says, so less is asked of the writing than of the words.
+  if (!whole || whole.shared < 0.3 * whole.asked || whole.shared < 0.6 * whole.taken) return texts;
+  const parts = [];
+  for (let piece = targets.length, end = words.length; piece > 0; piece--) {
+    const { start } = most[piece].get(end);
+    parts.unshift(words.slice(start, end).join(" "));
+    end = start;
+  }
+  return parts;
+}
+
+// Settles the words of every cut segment from what the worker wrote for piecesAgain(sorted). A segment with
+// a piece the worker could not write apart from its neighbours keeps its cuts. A piece may be left without
+// words; dropEmptied takes those out.
+function settleCuts(sorted, written) {
+  const told = new Map(piecesAgain(sorted).map((at, index) => [at, written[index] ?? null]));
+  for (const [first, count] of sorted.cut) {
+    const pieces = sorted.segments.slice(first, first + count);
+    const again = pieces.map((_, at) => told.get(first + at));
+    if (again.includes(null)) continue;
+    settleWords(pieces.map(piece => piece.text), again)
+      .forEach((text, at) => { sorted.segments[first + at] = { ...pieces[at], text }; });
+  }
+}
+
+// A piece that was left without words was no speech of its own, so its time goes to the piece beside it.
+function dropEmptied(sorted) {
+  const { segments, voices } = sorted;
+  for (const [first, count] of sorted.cut) {
+    for (let at = first; at < first + count; at++) {
+      if (segments[at].text) continue;
+      // The piece before it took the time of any emptied piece between them already.
+      const before = at > first && segments.slice(first, at).findLastIndex(piece => piece.text);
+      if (before >= 0 && before !== false) segments[first + before] = { ...segments[first + before], end: segments[at].end };
+      else {
+        const after = segments.slice(at, first + count).findIndex(piece => piece.text);
+        segments[at + after] = { ...segments[at + after], start: segments[at].start };
+      }
+    }
+  }
+  const kept = segments.map(segment => Boolean(segment.text));
+  return {
+    segments: segments.filter((_, at) => kept[at]),
+    voices: voices && { ...voices, groups: voices.groups.filter((_, at) => kept[at]), margins: voices.margins.filter((_, at) => kept[at]) }
+  };
 }
 
 // Listens to the voices of the recording, which is handed over to the worker. When this fails the speakers
 // are still guessed from the words, so only a cancel is passed on.
 async function hearVoices(pcm, segments) {
-  const spans = segments.map(({ start, end }) =>
-    [Math.max(0, Math.round(start * 16000)), Math.min(pcm.length, Math.round(end * 16000))]);
+  const rate = 16000;
+  // The recording is gone from here once the worker has it, so its length is kept.
+  const length = pcm.length;
+  const span = ({ start, end }) => [Math.max(0, Math.round(start * rate)), Math.min(length, Math.round(end * rate))];
+  const spans = segments.map(span);
+  let sorted = { segments, voices: null, cut: [] };
   try {
-    const heard = await runWorker({ kind: "voices", audio: pcm, spans }, [pcm.buffer]);
-    return heard ? sortVoices(segments, spans, heard) : { segments, voices: null };
+    const written = await runWorker({ kind: "voices", audio: pcm, spans }, [pcm.buffer], heard => {
+      sorted = sortVoices(segments, spans, heard);
+      return { kind: "again", spans: piecesAgain(sorted).map(at => span(sorted.segments[at])) };
+    });
+    if (written) {
+      settleCuts(sorted, written);
+      sorted = dropEmptied(sorted);
+    }
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    console.warn("목소리 구분을 건너뜀:", error);
-    return { segments, voices: null };
+    console.warn("목소리 구분을 다 마치지 못함:", error);
   }
+  return sorted;
 }
 
 // "3분 12초", for telling how long something took.
