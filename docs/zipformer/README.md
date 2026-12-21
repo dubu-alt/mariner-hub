@@ -1,5 +1,7 @@
 # 한국어 전사를 Zipformer로 바꾸는 시제품
 
+> **2026-12-21에 덧붙임.** 이 시제품은 `main`에 들어갔다가 같은 날 빠졌습니다. 실제 마이크로 녹음한 대화 3분 47초를 전사했더니 글자 오류율이 42.4%였고, 대본의 발언 33개 가운데 거의 맞게 적힌 것이 4개뿐이었습니다. 같은 녹음에서 Whisper Base는 41.1%에 11개, Whisper Small은 23.8%에 16개였습니다. 아래 결과는 모두 합성 음성과 낭독 음원으로 잰 것이라 실제 녹음의 성능을 맞히지 못했습니다. 지금 `main`은 Whisper Small로 전사합니다. 이 문서와 측정 도구는 기록으로 남겨 둡니다.
+
 `prototype/zipformer` 브랜치의 `peer-review/index.html`은 한국어 전사를 Whisper base 대신
 [sherpa-onnx 한국어 Zipformer](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24)로 돌립니다.
 이 폴더에는 같은 음원으로 두 방식을 견준 측정 도구와 결과가 있습니다. 측정일은 2026-12-21입니다.
