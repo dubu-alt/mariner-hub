@@ -740,6 +740,13 @@
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>화자 추정 다듬기</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="better">개선</span>질문이 아니어도 “같이 볼게요”, “잘하셨네요”, “맞아요”처럼 평가자가 하는 말을 평가자로 추정해요.</li>
+        <li><span class="kind" data-kind="better">개선</span>문장 중간에서 끊긴 구간을 다음 구간과 이어서, 질문이 둘로 나뉘지 않아요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>되풀이된 말 정리</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
       <ul>
         <li><span class="kind" data-kind="fix">수정</span>전사 모델이 같은 말을 여러 번 되풀이해 적으면 한 번만 남겨요.</li>
@@ -3342,6 +3349,27 @@ function cleanRepeats(segments) {
   return kept;
 }
 
+// The speech model ends a segment where its window or a breath falls, which can be mid-sentence. A segment
+// that stops on a connective is joined to the next, so a question is read whole when speakers are guessed.
+function joinBrokenSentences(segments) {
+  const open = text => !/[.?!…？！]["'”’)]*$/u.test(text.trim())
+    && !/(?:요|다|죠|까)$/u.test(text.replace(/[^\p{L}\p{N}]+$/u, ""));
+  const joined = [];
+  for (const segment of segments) {
+    const previous = joined.at(-1);
+    if (previous && open(previous.text) && segment.start - previous.end <= 1
+        && previous.text.length + segment.text.length <= 200) {
+      joined[joined.length - 1] = {
+        ...previous, text: `${previous.text.trim()} ${segment.text.trim()}`, end: segment.end,
+        ...(previous.repeated || segment.repeated ? { repeated: true } : {})
+      };
+    } else {
+      joined.push(segment);
+    }
+  }
+  return joined;
+}
+
 // The speech model writes loanwords the way they sound, in Hangul. Names of tools and abbreviations are put
 // back into the spelling they have on screen and in the mission text: [written form, heard forms...].
 // A heard form of three or more syllables may be split by spaces ("포스트 맨") and may carry any ending;
@@ -3443,7 +3471,7 @@ $("transcribe").addEventListener("click", () => {
     const began = performance.now();
     const pcm = await decodeAudio(file);
     if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
-    const result = cleanRepeats((await transcribeInPieces(pcm)).segments);
+    const result = joinBrokenSentences(cleanRepeats((await transcribeInPieces(pcm)).segments));
     // Shown with the result, so how fast this device transcribes can be told from the screen.
     const pace = ` 녹음 ${spoken(pcm.length / 16000)}를 ${spoken((performance.now() - began) / 1000)} 만에 전사했어요.`;
     if (!result.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
@@ -3512,18 +3540,32 @@ function includedTurns() {
 // A first guess for a two-person review: whoever asks or requests is the reviewer, the other is the presenter.
 // Returns false, leaving the turns unassigned, when that puts everything on one side.
 function guessSpeakers(turns) {
-  const asks = text => isQuestion(text) || /(?:설명해|보여|말씀해|알려|확인해)\s?주(?:세요|시죠|십시오)/u.test(text);
-  const guesses = turns.map(turn => asks(turn.text) ? "reviewer" : "presenter");
+  const asks = text => isQuestion(text) || /(?:설명해|보여|말씀해|알려|확인해)\s?주(?:세요|시죠|십시오)/u.test(text)
+    || /(?:설명|시연|실행|확인)[^.?!]{0,10}부탁|궁금(?:해요|합니다|한데)/u.test(text)
+    // Two sentences can share a segment that has no punctuation between them.
+    || /(?:나요|까요|습니까|시겠어요)\s/u.test(text);
+  // What a reviewer says without asking: moving the talk on, and judging what was shown.
+  const leads = text => /(?:같이|쪽을?|부분을?|한\s?번)\s*(?:볼게요|보겠습니다|보죠)/u.test(text)
+    || /잘\s?하셨|이해하고 계시|설명 잘 들었|좋은 경험|(?:하신|으신|기신|셨던)\s?거군요|셨군요/u.test(text);
+  const agrees = text => /^(?:(?:네|아|음|어)[,.\s]*)?(?:맞아요|맞습니다|그렇군요|좋네요|좋습니다|확인했습니다|이해했습니다)/u.test(text);
+  const guesses = [];
+  turns.forEach((turn, index) => {
+    const text = turn.text.trim();
+    // Agreement after an explanation is the reviewer's; right after a question it is the answer.
+    const answers = index > 0 && guesses[index - 1] === "reviewer" && isQuestion(turns[index - 1].text);
+    guesses.push(asks(text) || leads(text) || (agrees(text) && !answers) ? "reviewer" : "presenter");
+  });
   if (new Set(guesses).size < 2) return false;
   turns.forEach((turn, index) => Object.assign(turn, { role: guesses[index], guessed: true }));
   return true;
 }
 
 // The speech model writes a question mark for most questions but not all, so the ending counts too, and
-// so does a question word in a sentence that ends politely ("얼마나 줄었어요.").
+// so does a question word in a sentence that ends politely ("얼마나 줄었어요."). A question word inside a
+// clause ("어디에 저장할지 정하는 게 어려웠어요.") does not ask anything.
 function isQuestion(text) {
   return /[?？]|(?:나요|까요|습니까|입니까|시겠어요|주실래요)(?:[.!…]|$)/u.test(text.trim())
-    || /(?:어떻게|어떤|어느|얼마나|왜|뭐|뭘|무엇|무슨|어디|언제|누가|혹시)[^.?!]*요[.!…]?$/u.test(text.trim());
+    || /(?:어떻게|어떤|어느|얼마나|왜|뭐|뭘|무엇|무슨|어디|언제|누가|혹시)(?![^.?!]*[는은을ㄹ할한]지\s)[^.?!]*요[.!…]?$/u.test(text.trim());
 }
 
 function isSpecific(text) {
