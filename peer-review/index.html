@@ -4621,26 +4621,26 @@ function joinBrokenSentences(segments) {
 // a shorter one must be followed by a particle or stand alone, so "깃" is not found inside "깃털".
 // Everyday loanwords (서버, 컨테이너, 이미지, 토큰) stay as they are.
 const spokenTerms = [
-  ["Docker Compose", "도커 컴포즈", "도커 컴포우즈", "독학 컴포즈", "독하 컴포즈", "독어 컴포즈", "독컴포즈"],
+  ["Docker Compose", "도커 컴포즈", "도커 컴포우즈", "독학 컴포즈", "독하 컴포즈", "독어 컴포즈", "독컴포즈", "도컬 컴포즈", "독거 컴포즈"],
   ["Dockerfile", "도커파일"],
   ["Docker Hub", "도커 허브"],
   ["Docker", "도커"],
   ["Kubernetes", "쿠버네티스", "쿠버네티즈"],
-  ["GitHub Actions", "깃허브 액션스", "깃허브 액션즈", "깃허브 액션", "깃헙 액션스", "깃헙 액션"],
+  ["GitHub Actions", "깃허브 액션스", "깃허브 액션즈", "깃허브 액션", "깃헙 액션스", "깃헙 액션", "기텁 액션스", "기텁 액션", "기트버 액션"],
   ["GitHub Pages", "깃허브 페이지스", "깃허브 페이지", "깃헙 페이지"],
   ["GitHub Flow", "깃허브 플로우", "깃허브 플로", "깃헙 플로우"],
   ["GitHub Issue", "깃허브 이슈", "깃헙 이슈"],
   ["Git Flow", "깃 플로우", "깃플로우"],
-  ["GitHub", "깃허브", "깃헙"],
+  ["GitHub", "깃허브", "깃헙", "기텁"],
   ["GitLab", "깃랩"],
-  [".gitignore", "깃이그노어", "깃 이그노어"],
+  [".gitignore", "깃이그노어", "깃 이그노어", "기트 이그노어", "기트 이그노화", "기드 이그노화"],
   ["Git", "깃"],
   ["JavaScript", "자바스크립트"],
   ["TypeScript", "타입스크립트"],
   ["Java", "자바"],
   ["Python", "파이썬", "파이선"],
   ["FastAPI", "패스트에이피아이", "패스트 API"],
-  ["Flask", "플라스크"],
+  ["Flask", "플라스크", "플러스크"],
   ["Django", "장고"],
   ["pytest", "파이테스트"],
   ["NumPy", "넘파이"],
@@ -4650,7 +4650,7 @@ const spokenTerms = [
   ["PyTorch", "파이토치"],
   ["TensorFlow", "텐서플로", "텐서플로우"],
   ["Jupyter", "주피터"],
-  ["PostgreSQL", "포스트그레스큐엘", "포스트그레에스큐엘", "포스트그레스"],
+  ["PostgreSQL", "포스트그레스큐엘", "포스트그레에스큐엘", "포스트그레스", "포스트그레 SQL"],
   ["MySQL", "마이에스큐엘"],
   ["SQLite", "에스큐엘라이트"],
   ["MongoDB", "몽고디비"],
@@ -4659,11 +4659,11 @@ const spokenTerms = [
   ["Node.js", "노드제이에스"],
   ["React", "리액트"],
   ["Nginx", "엔진엑스"],
-  ["Ubuntu", "우분투"],
+  ["Ubuntu", "우분투", "오븐트", "oven2"],
   ["Linux", "리눅스"],
   ["Postman", "포스트맨"],
   ["Swagger", "스웨거"],
-  ["localhost", "로컬호스트"],
+  ["localhost", "로컬호스트", "루컬호스트", "루클호스트"],
   ["README", "리드미"],
   ["Markdown", "마크다운"],
   ["YAML", "야믈", "야멜"],
@@ -4683,6 +4683,7 @@ const spokenTerms = [
   ["GPU", "지피유"],
   ["VS Code", "브이에스코드"],
   [".env", "이엔브이", "닷이엔브이"],
+  [".env 파일", "emv 파일", "EMV 파일"],
   // Names and abbreviations from the Cody Log concept pages (cody-log.com/concepts), both tracks.
   ["Flexbox", "플렉스박스"],
   ["localStorage", "로컬 스토리지"],
@@ -4756,7 +4757,14 @@ const spokenTerms = [
   ["CNN", "씨엔엔", "시엔엔"],
   ["KNN", "케이엔엔"],
   ["NLP", "엔엘피"],
-  ["ImageNet", "이미지넷"]
+  ["ImageNet", "이미지넷"],
+  // Heard wrongly in a real recording of an evaluation, not only spelled in Hangul. Among these are Korean
+  // words: the checks on password hashing look for "비밀번호" and would miss "비닐번호".
+  ["requirements", "리콰이어먼츠", "리콰이어먼트", "리카이오먼트", "리카이어먼트", "리카우먼트"],
+  ["Python 슬림", "파일선 슬림"],
+  ["워크플로", "워커 플로그", "워커 플러그"],
+  ["비밀번호", "비닐번호"],
+  ["해시 함수", "해시 암수"]
 ].flatMap(([written, ...heard]) => heard.map(form => {
   const syllables = [...form.replace(/\s/gu, "")];
   const loose = syllables.length >= 3;
