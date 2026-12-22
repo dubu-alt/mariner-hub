@@ -437,7 +437,15 @@
   .mission-line input { margin-top:.2em; }
   .mission-line label { cursor:pointer; }
   .mission-line small { grid-column:2/-1; }
-  .speech-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:8px; margin-block:10px; }
+  /* Five types sit in one row, so none is left alone on a second one. The three rows are shared, so a name that wraps does not push its number below the others. */
+  .speech-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:repeat(3,auto); gap:0 8px; margin-block:10px; }
+  .speech-metrics .metric { display:grid; grid-row:span 3; grid-template-rows:subgrid; }
+  .metric small { word-break:keep-all; }
+  /* Five do not fit across a phone, so there they wrap. */
+  @media(max-width:520px) {
+    .speech-metrics { grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); grid-template-rows:none; gap:8px; }
+    .speech-metrics .metric { display:block; grid-row:auto; }
+  }
   .metric { border:1px solid var(--line); border-radius:var(--radius-md); padding:11px; min-width:0; background:var(--surface-tint); }
   .metric[data-leading] { border-color:var(--accent); background:var(--secondary); }
   .metric strong { display:block; font-size:1.46rem; line-height:1.35; font-variant-numeric:tabular-nums; }
