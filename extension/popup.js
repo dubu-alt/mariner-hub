@@ -31,7 +31,7 @@ byId("start").addEventListener("click", async () => {
   byId("start").disabled = true;
   try {
     await chrome.windows.create({
-      url: chrome.runtime.getURL("recorder.html?consent=1"), type: "popup", width: 420, height: 250, focused: true
+      url: chrome.runtime.getURL("recorder.html?consent=1"), type: "popup", width: 420, height: 310, focused: true
     });
     window.close();
   } catch {

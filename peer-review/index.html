@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; style-src 'unsafe-inline'; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src blob: https://cdn.jsdelivr.net; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; style-src 'unsafe-inline'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src blob: https://cdn.jsdelivr.net; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0b304b">
 <meta name="mariner-hub-app" content="peer-review">
 <title>동료평가 리뷰 초안</title>
@@ -137,6 +137,8 @@
   .file-button { margin-top:7px; display:inline-flex; align-items:center; }
   .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .file-button:has(input:focus-visible) { outline:3px solid var(--accent); outline-offset:3px; }
+  #livePanel { margin-block:12px; padding:12px 16px; border-inline-start:3px solid currentColor; background:var(--surface); border-radius:8px; overflow-wrap:anywhere; }
+  #liveText { margin:4px 0 0; }
   label.check { display:flex; align-items:center; gap:10px; min-height:44px; margin-top:8px; cursor:pointer; }
   input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--primary); }
   #recordTime { font-variant-numeric:tabular-nums; font-weight:700; }
@@ -598,6 +600,11 @@
       <label class="file-button"><input id="file" aria-describedby="fileLimits" class="sr-only" type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac,.mp4"><span id="fileAction">파일 선택</span></label>
     </div>
     <label class="check"><input id="consent" type="checkbox">참가자 모두가 녹음과 전사에 동의했어요.</label>
+    <div class="controls">
+      <label class="check"><input id="liveMode" type="checkbox" checked>녹음하면서 전사</label>
+      <label class="check"><input id="gpuMode" type="checkbox" checked>WebGPU 우선 사용</label>
+    </div>
+    <small>기본 마이크 하나로 녹음해요. 첫 전사 때 모델을 내려받아요. WebGPU 약 970 MB, CPU 약 250 MB이며 GPU를 쓸 수 없으면 CPU로 전환해요.</small>
     <div id="recorder" class="controls">
       <button id="record" type="button" disabled>이 기기로 녹음 시작</button>
       <button id="recordPause" type="button" hidden>일시정지</button>
@@ -606,7 +613,11 @@
       <small id="recordStatus" role="status"></small>
       <a id="saveRecording" class="mission-link" hidden>녹음 파일 내려받기</a>
     </div>
-    <p id="extensionNote" class="muted" hidden>확장 프로그램과 연결됐어요. 확장 아이콘에서 녹음하면 끝난 뒤 이 화면으로 자동으로 들어와요.</p>
+    <div id="livePanel" hidden>
+      <strong id="liveStatus" role="status"></strong>
+      <p id="liveText" class="muted"></p>
+    </div>
+    <p id="extensionNote" class="muted" hidden>확장 프로그램과 연결됐어요. 이 탭을 열어 두면 확장에서도 위 설정으로 녹음과 전사를 함께 진행할 수 있어요.</p>
     <div class="controls">
       <button id="transcribe" class="primary" type="button" disabled>한국어 전사 시작</button>
       <small>전사가 끝나면 화자를 추정해 리뷰 초안까지 바로 만들어요.</small>
@@ -1078,6 +1089,10 @@ let voices;
 
 self.onmessage = async ({ data }) => {
   try {
+    if (data.kind === "prepare") {
+      self.postMessage({ type: "prepare" });
+      return;
+    }
     // A cut piece that is heard once more is transcribed like any piece of the recording.
     if (data.kind === "piece" || data.kind === "again") {
       self.postMessage({ type: data.kind, index: data.index, segments: await transcribePiece(speech, data) });
@@ -1098,9 +1113,16 @@ self.onmessage = async ({ data }) => {
     library.env.useBrowserCache = true;
     library.env.backends.onnx.wasm.numThreads = 1;
     if (data.kind === "transcribe") {
-      speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-small",
-        "36050c46d777d46dc4b5f43f6d90574fc38f8732", "q8", "wasm", "한국어 전사");
-      self.postMessage({ type: "ready" });
+      // FP16 produced broken timestamps and missing Korean speech on the reference recording.
+      const adapter = data.gpu ? await navigator.gpu?.requestAdapter().catch(() => null) : null;
+      const gpu = Boolean(adapter && !adapter.info?.isFallbackAdapter);
+      if (!data.voicesOnly) {
+        speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-small",
+          "36050c46d777d46dc4b5f43f6d90574fc38f8732", gpu ? "fp32" : "q8",
+          gpu ? "webgpu" : "wasm",
+          gpu ? "WebGPU 전사" : "CPU 전사");
+      }
+      self.postMessage({ type: "ready", gpu });
       return;
     }
     const engine = !data.cpuOnly && await navigator.gpu?.requestAdapter().catch(() => null) ? "webgpu" : "wasm";
@@ -2428,7 +2450,7 @@ const reviewPhrases = {
 
 const state = {
   file: null, audioUrl: "", turns: [], demo: false, active: null, stopAt: null, feedback: null,
-  recording: null, recordedFile: null, recordedUrl: "", recordedSeconds: 0, recordError: "",
+  recording: null, remote: null, recordedFile: null, recordedUrl: "", recordedSeconds: 0, recordError: "",
   sessionId: null, sessionTitle: "", sessionCreated: 0, feedbackArgs: null, restoring: false
 };
 // Saved evaluations stay in this browser. The audio itself is never stored.
@@ -2469,7 +2491,7 @@ const reviewAuthor = () => authorInputs.find(input => input.checked).value;
 const placeAuthorMark = slideMark($("reviewAuthors").querySelector("div"));
 const hasDraft = () => authors.some(author => reviewDraft[author].original !== null);
 const staleDraft = () => authors.some(author => reviewDraft[author].stale);
-const controls = ["file", "consent", "transcribe", "demo", "missionDemo", "analyze", "quickReview"];
+const controls = ["liveMode", "gpuMode", "file", "consent", "transcribe", "demo", "missionDemo", "analyze", "quickReview"];
 
 const jobTypes = {
   transcribe: { title: "한국어 전사", trigger: "transcribe", phases: ["녹음 준비", "모델 준비", "한국어 전사"] },
@@ -2616,7 +2638,7 @@ $("toFeedback").addEventListener("click", () => visitStep(4));
 for (const button of document.querySelectorAll(".to-speakers")) button.addEventListener("click", () => visitStep(2));
 
 function updateControls() {
-  const busy = Boolean(state.active) || Boolean(state.recording);
+  const busy = Boolean(state.active || state.recording || state.remote);
   for (const id of controls) $(id).disabled = busy;
   renderRecorder();
   renderStepper();
@@ -3373,7 +3395,7 @@ function renderRecorder() {
   record.toggleAttribute("data-paused", paused);
   record.classList.toggle("primary", !session && !state.file);
   $("transcribe").classList.toggle("primary", Boolean(state.file));
-  record.disabled = !canRecord || Boolean(state.active) || Boolean(session?.starting) ||
+  record.disabled = Boolean(state.remote) || !canRecord || Boolean(state.active) || Boolean(session?.starting) ||
     (!session && !$("consent").checked);
   $("recordTime").hidden = $("recordLevel").hidden = !session || Boolean(session.starting);
   const live = Boolean(session) && !session.starting;
@@ -3392,7 +3414,8 @@ function renderRecorder() {
   else showRecordFloat(null);
   $("saveRecording").hidden = Boolean(session) || !kept;
   let message = "";
-  if (session?.starting) message = "마이크 사용을 허용해 주세요.";
+  if (state.remote) message = "확장에서 녹음하고 있어요. 확장 녹음 창에서 일시정지하거나 종료할 수 있어요.";
+  else if (session?.starting) message = "마이크 사용을 허용해 주세요.";
   else if (paused) message = "녹음을 잠시 멈췄어요. 멈춘 동안은 녹음에 담기지 않아요.";
   else if (session) {
     message = session.silent
@@ -3412,7 +3435,7 @@ function warnWhileRecording(event) {
 }
 
 async function startRecording() {
-  if (state.recording || state.active || !$("consent").checked) return;
+  if (state.recording || state.active || state.remote || !$("consent").checked) return;
   if (draftEdited()) {
     if (!confirmNewConversation("새 녹음을 시작")) return;
   } else if ((state.turns.length && !state.demo) || (state.recordedFile && state.file === state.recordedFile)) {
@@ -3423,7 +3446,7 @@ async function startRecording() {
   state.recordError = "";
   updateControls();
   try {
-    session.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+    session.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, autoGainControl: true } });
   } catch (error) {
     state.recording = null;
     state.recordError = error.name === "NotAllowedError"
@@ -3452,10 +3475,23 @@ async function startRecording() {
   });
   for (const track of session.stream.getTracks()) track.addEventListener("ended", stopRecording, { once: true });
 
-  session.context = new AudioContext();
+  session.context = new AudioContext({ sampleRate: 16000 });
+  void session.context.resume();
+  const source = session.context.createMediaStreamSource(session.stream);
+  if ($("liveMode").checked) {
+    try {
+      await session.context.audioWorklet.addModule("../extension/mic-processor.js");
+      session.tap = new AudioWorkletNode(session.context, "mariner-mic", { numberOfOutputs: 0 });
+      source.connect(session.tap);
+      session.live = liveTranscription();
+      session.tap.port.onmessage = event => session.live.push(event.data);
+    } catch {
+      showLive("녹음 후 파일 전체를 자동으로 전사할게요.");
+    }
+  }
   const analyser = session.context.createAnalyser();
   analyser.fftSize = 512;
-  session.context.createMediaStreamSource(session.stream).connect(analyser);
+  source.connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
   const wave = createWave(session, analyser);
   let pushedAt = 0;
@@ -3493,6 +3529,7 @@ async function startRecording() {
   $("recordFloatTime").textContent = "00:00";
   window.addEventListener("beforeunload", warnWhileRecording);
   recorder.start(1000);
+  session.tap?.port.postMessage("record");
   session.starting = false;
   updateControls();
 }
@@ -3505,6 +3542,7 @@ function stopRecording() {
   const session = state.recording;
   if (!session?.recorder || session.recorder.state === "inactive") return;
   session.seconds = recordedSeconds(session);
+  session.tap?.port.postMessage("pause");
   session.recorder.stop();
 }
 
@@ -3525,6 +3563,7 @@ function togglePauseRecording() {
     session.paused = session.silent = false;
   }
   // The microphone track is switched off while paused, so nothing is picked up in between.
+  session.tap?.port.postMessage(session.paused ? "pause" : "record");
   for (const track of session.stream.getTracks()) track.enabled = !session.paused;
   renderRecorder();
   renderFileSelection();
@@ -3540,7 +3579,9 @@ function finishRecording(session) {
   if (state.recording === session) state.recording = null;
   const type = (session.recorder.mimeType || session.chunks[0]?.type || "audio/webm").split(";")[0];
   const blob = new Blob(session.chunks, { type });
+  hideLive();
   if (session.failed || !blob.size || session.seconds < 1) {
+    session.live?.close();
     state.recordError = "녹음된 소리가 없어요. 다시 녹음해 주세요.";
     updateControls();
     return;
@@ -3550,6 +3591,7 @@ function finishRecording(session) {
   const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}-${pad(now.getMinutes())}`;
   const file = new File([blob], `동료평가 녹음 ${stamp}.${type.includes("mp4") ? "m4a" : "webm"}`, { type });
   attachRecording(file, session.seconds);
+  if ($("liveMode").checked) transcribeRecording(session.live);
 }
 
 function attachRecording(file, seconds) {
@@ -3566,13 +3608,13 @@ function attachRecording(file, seconds) {
 }
 
 // The extension records on its own page and hands the finished file to this page through its content script.
-function receiveExtensionRecording({ file, seconds, consent }) {
+function receiveExtensionRecording({ file, seconds, consent, liveId }) {
   const decline = reason => window.postMessage({ source: "mariner-hub-app", type: "recording-declined", reason }, "*");
   if (!(file instanceof Blob) || file.size === 0 || file.size > 200_000_000 || !file.type.startsWith("audio/")) {
     decline("웹 앱에서 읽을 수 없는 녹음이에요.");
     return;
   }
-  if (state.active || state.recording) {
+  if (state.active || state.recording || (state.remote && state.remote.id !== liveId)) {
     decline("웹 앱이 다른 작업을 하고 있어요. 작업이 끝난 뒤 다시 보내 주세요.");
     return;
   }
@@ -3582,15 +3624,42 @@ function receiveExtensionRecording({ file, seconds, consent }) {
     decline("웹 앱에서 지금 대화를 유지하기로 했어요.");
     return;
   }
+  const live = state.remote?.live;
+  state.remote = null;
+  hideLive();
   clearTranscript({ resetDraft: true });
   $("consent").checked = consent === true;
   attachRecording(new File([file], file.name || "동료평가 녹음.webm", { type: file.type }), Number(seconds) || 0);
-  showStatus("확장에서 녹음한 파일을 받았어요. 전사를 시작해 주세요.");
-  window.postMessage({ source: "mariner-hub-app", type: "recording-accepted" }, "*");
+  const automatic = consent === true && $("liveMode").checked;
+  window.postMessage({ source: "mariner-hub-app", type: "recording-accepted", automatic }, "*");
+  if (automatic) transcribeRecording(live);
+  else {
+    live?.close();
+    showStatus("확장에서 녹음한 파일을 받았어요. 전사를 시작해 주세요.");
+  }
 }
 
 window.addEventListener("message", event => {
   if (event.source !== window || event.data?.source !== "mariner-hub-extension") return;
+  const { type, id, audio } = event.data;
+  if (type === "live-start" && id && $("liveMode").checked && !state.active && !state.recording && !state.remote) {
+    try {
+      state.remote = { id, live: liveTranscription() };
+    } catch {
+      return; // The extension still holds the original file.
+    }
+    updateControls();
+    window.postMessage({ source: "mariner-hub-app", type: "live-ready", id }, "*");
+  }
+  if (state.remote && state.remote.id === id) {
+    if (type === "live-block" && audio instanceof Float32Array) state.remote.live.push(audio);
+    if (type === "live-disconnect") {
+      state.remote.live.close();
+      state.remote = null;
+      hideLive();
+      updateControls();
+    }
+  }
   if (event.data.type === "hello") $("extensionNote").hidden = false;
   if (event.data.type === "recording") receiveExtensionRecording(event.data);
 });
@@ -3617,7 +3686,7 @@ function loadPlayer(url) {
 }
 
 function chooseFile(file) {
-  if (!file || state.active || state.recording) return;
+  if (!file || state.active || state.recording || state.remote) return;
   if (file.size === 0 || file.size > 200_000_000) {
     showStatus("빈 파일이거나 200 MB를 넘는 파일이에요. 다른 녹음 파일을 선택해 주세요.", true);
     return;
@@ -3781,25 +3850,28 @@ function runWorker(task, transfer = []) {
   });
 }
 
-// Cuts the recording into pieces of about `target` samples, each cut placed where the ten seconds
-// around it are quietest, so a word is not split between two pieces.
-function cutRecording(pcm, target) {
+// Choose the midpoint of the quietest 200 ms in the requested range.
+function quietCut(pcm, from, to) {
   const frame = 3200;
+  let best = from;
+  let quietest = Infinity;
+  for (let at = from; at + frame <= to; at += frame / 2) {
+    let energy = 0;
+    for (let index = at; index < at + frame; index++) energy += pcm[index] * pcm[index];
+    if (energy < quietest) {
+      quietest = energy;
+      best = at + frame / 2;
+    }
+  }
+  return best;
+}
+
+function cutRecording(pcm, target) {
   const reach = 160000;
   const cuts = [0];
   while (pcm.length - cuts.at(-1) > target + reach) {
     const aim = cuts.at(-1) + target;
-    let best = aim;
-    let quietest = Infinity;
-    for (let at = aim - reach; at + frame <= aim + reach; at += frame / 2) {
-      let energy = 0;
-      for (let index = at; index < at + frame; index++) energy += pcm[index] * pcm[index];
-      if (energy < quietest) {
-        quietest = energy;
-        best = at + frame / 2;
-      }
-    }
-    cuts.push(best);
+    cuts.push(quietCut(pcm, aim - reach, aim + reach));
   }
   cuts.push(pcm.length);
   return cuts;
@@ -3812,7 +3884,11 @@ function cutRecording(pcm, target) {
 // and how much of the round it is (`weight`); `report` is told how much is done and by how many workers.
 // In a `cold` round the workers must load models first: one worker goes ahead, and the others follow once
 // the models are in the browser's cache, so they are downloaded only once.
-function speechWorkers() {
+function speechWorkers(progress = showJobProgress) {
+  let gpu = $("gpuMode").checked && Boolean(navigator.gpu);
+  let gpuTimer;
+  let fallback = false;
+  const voiceOnly = new Set();
   const most = Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 2));
   const url = URL.createObjectURL(new Blob([$("inferenceWorker").textContent], { type: "text/javascript" }));
   const held = new Map();
@@ -3823,7 +3899,8 @@ function speechWorkers() {
   const close = (reason = new DOMException("Cancelled", "AbortError")) => {
     if (gone) return;
     gone = reason;
-    delete state.active?.cancel;
+    clearTimeout(gpuTimer);
+    if (state.active?.cancel === cancel) delete state.active.cancel;
     for (const worker of held.keys()) worker.terminate();
     URL.revokeObjectURL(url);
   };
@@ -3833,13 +3910,18 @@ function speechWorkers() {
     close(error);
     failed?.reject(error);
   };
-  state.active.cancel = () => fail(new DOMException("Cancelled", "AbortError"));
+  const cancel = () => fail(new DOMException("Cancelled", "AbortError"));
   const give = worker => {
-    const waits = !round || (round.cold && [...held.values()].some(Boolean));
+    const waits = !round || (!round.voices && voiceOnly.has(worker)) || (round.cold && [...held.values()].some(Boolean));
     const job = waits ? null : round.waiting.shift() ?? null;
     held.set(worker, job);
     if (!job) return;
     const [message, transfer] = job.send();
+    if (gpu && !voiceOnly.has(worker) && ["piece", "again"].includes(message.kind)) {
+      // A hung GPU need not hold up a complete recording. Never time out a download.
+      const timeout = Math.max(90000, message.audio.length / 16000 * 2000);
+      gpuTimer = setTimeout(() => drop(worker, new Error("GPU 응답 지연")), timeout);
+    }
     worker.postMessage({ ...message, index: job.index }, transfer);
   };
   const giveIdle = () => {
@@ -3847,12 +3929,24 @@ function speechWorkers() {
   };
   // A worker that stops leaves its job to the others; the round fails only when none is left.
   const drop = (worker, error) => {
-    if (gone) return;
+    if (gone || !held.has(worker)) return;
     const job = held.get(worker);
+    const retryCpu = gpu && !voiceOnly.has(worker);
+    voiceOnly.delete(worker);
     held.delete(worker);
     ready.delete(worker);
     worker.terminate();
-    if (!held.size) {
+    // Rebuild the failed GPU job from its source buffer in a fresh WASM worker.
+    if (retryCpu) {
+      clearTimeout(gpuTimer);
+      gpu = false;
+      fallback = true;
+      if (job) round.waiting.unshift(job);
+      progress({ phase: 1, message: "WebGPU를 사용할 수 없어 CPU로 전환 중" });
+      start(true);
+      return;
+    }
+    if (!held.size || held.size === voiceOnly.size) {
       fail(error);
       return;
     }
@@ -3860,7 +3954,12 @@ function speechWorkers() {
     round.waiting.unshift(job);
     giveIdle();
   };
-  const start = (first, count) => {
+  // Only one worker keeps the GPU model. Extra workers can still handle speaker analysis.
+  const expand = () => {
+    if (!round || (gpu && !round.voices)) return;
+    for (let i = held.size; i < round.count; i++) start(false);
+  };
+  const start = first => {
     let worker;
     try {
       // Classic blob workers also load when Chrome opens this page from Finder.
@@ -3870,14 +3969,16 @@ function speechWorkers() {
       return;
     }
     held.set(worker, null);
+    if (gpu && !first) voiceOnly.add(worker);
     worker.onmessage = ({ data }) => {
-      if (data.type === "status" && first && !ready.has(worker)) showJobProgress(data);
+      if (!held.has(worker) || gone) return;
+      if (data.type === "status" && first && !ready.has(worker)) progress(data);
       if (data.type === "ready") {
         ready.add(worker);
         if (first) {
+          gpu = data.gpu;
           round?.report();
-          // The others start once the model is in the browser's cache, so it is downloaded only once.
-          for (let extra = 1; extra < count; extra++) start(false);
+          expand();
         }
         give(worker);
       }
@@ -3885,7 +3986,8 @@ function speechWorkers() {
         round.cold = false;
         giveIdle();
       }
-      if (["piece", "voices", "again"].includes(data.type)) {
+      if (["prepare", "piece", "voices", "again"].includes(data.type)) {
+        if (!voiceOnly.has(worker)) clearTimeout(gpuTimer);
         const job = held.get(worker);
         held.set(worker, null);
         round.results[job.index] = data;
@@ -3903,7 +4005,7 @@ function speechWorkers() {
     };
     worker.onerror = event => drop(worker, new Error(event.message || "브라우저 작업을 시작하지 못했어요. 다시 시도를 눌러 주세요."));
     worker.onmessageerror = () => drop(worker, new Error("브라우저 작업의 응답을 읽지 못했어요. 다시 시도를 눌러 주세요."));
-    worker.postMessage({ kind: "transcribe" });
+    worker.postMessage({ kind: "transcribe", gpu: first && gpu, voicesOnly: voiceOnly.has(worker) });
   };
   const share = (jobs, report, cold = false) => new Promise((resolve, reject) => {
     if (gone) {
@@ -3914,23 +4016,119 @@ function speechWorkers() {
       resolve([]);
       return;
     }
-    const count = held.size || Math.min(most, jobs.length);
+    const count = Math.min(most, jobs.length);
     round = {
       waiting: jobs.map((job, index) => ({ ...job, index })), results: [], left: jobs.length, done: 0, cold, resolve, reject,
-      report: () => report(round.done, count)
+      count, voices: cold, report: () => report(round.done, gpu && !round.voices ? 1 : count)
     };
     if (!held.size) {
-      start(true, count);
+      start(true);
       return;
     }
     round.report();
+    expand();
     giveIdle();
   });
-  return { most, share, close, count: () => held.size };
+  return {
+    most, share, close, cancel, count: () => held.size - voiceOnly.size,
+    engine: () => gpu ? "WebGPU" : fallback ? "CPU (GPU에서 전환)" : "CPU"
+  };
+}
+
+function showLive(message, text) {
+  $("livePanel").hidden = false;
+  $("liveStatus").textContent = message;
+  if (text !== undefined) $("liveText").textContent = text;
+}
+function hideLive() {
+  $("livePanel").hidden = true;
+  $("liveText").textContent = "";
+}
+
+// A second tap on the microphone gives one second of PCM at a time. Keep the
+// MediaRecorder file authoritative for playback, speaker analysis and recovery.
+function liveTranscription() {
+  const rate = 16000;
+  const buffer = new Float32Array(31 * rate);
+  let filled = 0, received = 0, end = 0;
+  let stopped = false, failed = false, running;
+  const segments = [];
+  const waiting = [];
+  const workers = speechWorkers(data => {
+    if (stopped) showJobProgress(data);
+    else showLive(data.message);
+  });
+  function close() {
+    stopped = true;
+    workers.cancel();
+  }
+  function recover() {
+    failed = true;
+    if (!stopped) showLive("녹음은 계속돼요. 종료 후 원본으로 전사를 다시 시도해요.", "");
+    close();
+  }
+  function report() {
+    if (stopped) return;
+    const status = end ? `${timestamp(end / rate)}까지 전사 · 임시 결과` : "첫 30초를 모으고 있어요";
+    showLive(`${workers.engine()} · ${status}`, segments.slice(-2).map(item => correctTranscribedTerms(item).text).join(" "));
+  }
+  async function drain() {
+    while (waiting.length && !stopped) {
+      const jobs = waiting.splice(0, workers.most);
+      showLive(`${workers.engine()} · ${end ? "다음" : "첫"} 구간 전사 중`);
+      const answers = await workers.share(jobs, () => {});
+      for (const [index, answer] of answers.entries()) {
+        segments.push(...answer.segments);
+        end += jobs[index].weight;
+      }
+      report();
+    }
+  }
+  function pump() {
+    if (running || stopped || !waiting.length) return;
+    running = drain().catch(recover).finally(() => { running = null; pump(); });
+  }
+  showLive("녹음과 함께 전사 모델을 준비해요.", "");
+  running = workers.share([{ weight: 0, send: () => [{ kind: "prepare" }, []] }], () => {})
+    .then(report).catch(recover).finally(() => { running = null; pump(); });
+
+  function push(block) {
+    if (stopped) return;
+    if (block.length !== rate || waiting.length >= 6) return recover();
+    buffer.set(block, filled);
+    filled += rate;
+    received += rate;
+    if (filled < 30 * rate) return;
+    // Leave at least two seconds to the next piece. Prefer a quiet 200 ms
+    // near the end, and keep both halves on a single, sample-accurate clock.
+    const cut = quietCut(buffer, 23 * rate, 28 * rate);
+    const samples = buffer.slice(0, cut);
+    const offset = (received - filled) / rate;
+    buffer.copyWithin(0, cut);
+    filled -= cut;
+    waiting.push({ weight: cut, send() {
+      const audio = samples.slice();
+      return [{ kind: "piece", offset, audio }, [audio.buffer]];
+    } });
+    pump();
+  }
+  async function finish(pcm) {
+    stopped = true;
+    showJobProgress({ phase: 2, message: "녹음 중 전사한 내용과 마지막 구간을 연결하고 있어요." });
+    await running;
+    // A suspended worklet or a dropped extension packet can shift all timestamps.
+    // In that case start over from the complete file, never skip missing audio.
+    if (failed || end > pcm.length || received > pcm.length + rate / 2 || pcm.length - received > 1.5 * rate) {
+      close();
+      return null;
+    }
+    return { workers, segments, end };
+  }
+  return { push, finish, close };
 }
 
 // Transcribes the recording in pieces, several at once.
-async function transcribeInPieces(workers, pcm) {
+async function transcribeInPieces(workers, pcm, offset = 0) {
   const rate = 16000;
   // A short recording is cut smaller so that every worker has a piece.
   const target = Math.round(Math.min(120, Math.max(45, pcm.length / rate / workers.most)) * rate);
@@ -3939,11 +4137,11 @@ async function transcribeInPieces(workers, pcm) {
     weight: cuts[index + 1] - start,
     send() {
       const audio = pcm.slice(start, cuts[index + 1]);
-      return [{ kind: "piece", offset: start / rate, audio }, [audio.buffer]];
+      return [{ kind: "piece", offset: (offset + start) / rate, audio }, [audio.buffer]];
     }
   }));
   const answers = await workers.share(jobs, (heard, count) => showJobProgress({
-    phase: 2, message: "한국어 전사 중", value: 100 * heard / pcm.length,
+    phase: 2, message: `한국어 전사 중 · ${workers.engine()}`, value: 100 * heard / pcm.length,
     detail: `전사 완료한 오디오 ${Math.floor(heard / rate)}초 / ${Math.ceil(pcm.length / rate)}초`
       + (count > 1 ? ` · ${count}개로 나눠 동시에 처리` : "")
   }));
@@ -4791,25 +4989,41 @@ function correctTranscribedTerms(segment) {
   return text === raw ? segment : { ...segment, text, originalText: raw };
 }
 
-$("transcribe").addEventListener("click", () => {
-  if ($("transcribe").disabled) return;
+$("transcribe").addEventListener("click", () => transcribeRecording());
+
+function transcribeRecording(live) {
+  if ($("transcribe").disabled) {
+    live?.close();
+    return;
+  }
   const file = state.file;
   runTask("transcribe", "녹음 파일 읽는 중", async () => {
     const began = performance.now();
-    const pcm = await decodeAudio(file);
-    if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
-    const length = pcm.length / 16000;
-    const workers = speechWorkers();
-    let result, voices;
+    let result, voices, length, engine, reused = 0;
+    let workers;
     try {
-      const written = joinBrokenSentences(cleanRepeats(await transcribeInPieces(workers, pcm)));
+      if (live) state.active.cancel = live.close;
+      const pcm = await decodeAudio(file);
+      if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
+      length = pcm.length / 16000;
+      const prefix = await live?.finish(pcm);
+      if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
+      workers = prefix?.workers ?? speechWorkers();
+      state.active.cancel = workers.cancel;
+      reused = prefix?.end ?? 0;
+      const tail = await transcribeInPieces(workers, pcm.subarray(reused), reused);
+      const written = joinBrokenSentences(cleanRepeats([...(prefix?.segments ?? []), ...tail]));
       if (!written.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
       ({ segments: result, voices } = await hearVoices(workers, pcm, written));
+      engine = workers.engine();
     } finally {
-      workers.close();
+      workers?.close();
+      live?.close();
     }
-    // Shown with the result, so how fast this device transcribes can be told from the screen.
-    const pace = ` 녹음 ${spoken(length)}를 ${spoken((performance.now() - began) / 1000)} 만에 전사했어요.`;
+    const elapsed = spoken((performance.now() - began) / 1000);
+    const pace = reused
+      ? ` ${engine} · 녹음 중 시작한 전사 ${spoken(reused / 16000)} 재사용 · 마무리 ${elapsed} 소요.`
+      : ` ${engine} · 녹음 ${spoken(length)}를 ${elapsed} 만에 전사했어요.`;
     return () => {
       clearTranscript();
       Object.assign(state, {
@@ -4837,7 +5051,7 @@ $("transcribe").addEventListener("click", () => {
       showStatus(`전사를 마치고 리뷰 초안까지 만들었어요.${split === "voices" ? " 화자는 목소리로 나눴어요." : ""}${note}`);
     };
   });
-});
+}
 const scannerSample = [
   ["reviewer", "문서 사진은 어떤 조건에서 촬영했고, 엣지 검출 전에는 어떤 처리를 했나요?"],
   ["presenter", "조명과 촬영 각도를 기록한 다음 블러를 적용했어요. Canny는 임계값 하나만 사용합니다."],

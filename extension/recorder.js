@@ -70,7 +70,7 @@ async function start() {
     return;
   }
   try {
-    session.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+    session.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, autoGainControl: true } });
   } catch (error) {
     show("error", "마이크를 열지 못했어요", error.name === "NotAllowedError"
       ? "마이크 사용이 허용되지 않았어요. 주소 표시줄의 권한 설정을 확인한 뒤 다시 시작해 주세요."
@@ -88,11 +88,23 @@ async function start() {
   recorder.addEventListener("error", stop);
   for (const track of session.stream.getTracks()) track.addEventListener("ended", stop, { once: true });
 
-  session.context = new AudioContext();
+  session.context = new AudioContext({ sampleRate: 16000 });
   void session.context.resume();
   const analyser = session.context.createAnalyser();
   analyser.fftSize = 512;
-  session.context.createMediaStreamSource(session.stream).connect(analyser);
+  const source = session.context.createMediaStreamSource(session.stream);
+  source.connect(analyser);
+  try {
+    const tab = await findApp();
+    if (tab) {
+      await session.context.audioWorklet.addModule("mic-processor.js");
+      session.tap = new AudioWorkletNode(session.context, "mariner-mic", { numberOfOutputs: 0 });
+      source.connect(session.tap);
+      streamToApp(tab);
+    }
+  } catch {
+    // The complete recording can still be delivered when the app opens.
+  }
   const samples = new Float32Array(analyser.fftSize);
   show("recording", "녹음 중");
   const wave = createWave(analyser);
@@ -127,6 +139,7 @@ async function start() {
   }, 200);
   window.addEventListener("beforeunload", warnBeforeClosing);
   recorder.start(1000);
+  session.tap?.port.postMessage("record");
 }
 
 // Only the time actually recorded counts: paused stretches are left out of the file and of the clock.
@@ -136,6 +149,7 @@ function stop() {
   const recorder = session.recorder;
   if (!recorder || recorder.state === "inactive") return;
   session.seconds = recorded();
+  session.tap?.port.postMessage("pause");
   recorder.stop();
 }
 
@@ -156,6 +170,7 @@ function togglePause() {
     show("recording", "녹음 중", liveNote);
   }
   // The microphone track is switched off while paused, so nothing is picked up in between.
+  session.tap?.port.postMessage(session.paused ? "pause" : "record");
   for (const track of session.stream.getTracks()) track.enabled = !session.paused;
 }
 
@@ -166,6 +181,7 @@ async function finish(chunks) {
   const type = (session.recorder.mimeType || chunks[0]?.type || "audio/webm").split(";")[0];
   const blob = new Blob(chunks, { type });
   if (!blob.size || session.seconds < 1) {
+    session.port?.disconnect();
     window.removeEventListener("beforeunload", warnBeforeClosing);
     show("error", "녹음된 소리가 없어요", "확장 아이콘에서 다시 시작해 주세요.");
     return;
@@ -202,6 +218,31 @@ async function base64(blob) {
   return btoa(binary);
 }
 
+// Use a separate port for optional live PCM. Pin the destination for the whole
+// recording. If the tab closes, retain the original file for manual delivery.
+function streamToApp(tab) {
+  const port = chrome.tabs.connect(tab.id, { name: "mariner-live" });
+  session.liveId = crypto.randomUUID();
+  session.port = port;
+  port.onDisconnect.addListener(() => {
+    session.port = null;
+    session.tap.port.onmessage = null;
+    if (session.recorder.state !== "inactive") byId("live").textContent = "녹음은 계속돼요. 끝나면 원본을 보낼 수 있어요.";
+  });
+  port.onMessage.addListener(message => {
+    if (message.type !== "live-ready") return;
+    session.tab = tab;
+    byId("live").textContent = "웹 앱에서 전사를 함께 진행해요.";
+    session.tap.port.onmessage = ({ data }) => {
+      // Chrome messaging serializes JSON, not typed arrays.
+      const bytes = new Uint8Array(data.buffer);
+      const audio = btoa(String.fromCharCode(...bytes.subarray(0, 32000)) + String.fromCharCode(...bytes.subarray(32000)));
+      port.postMessage({ type: "live-block", audio });
+    };
+  });
+  port.postMessage({ type: "live-start", id: session.liveId, consent });
+}
+
 function send(tab, file) {
   return new Promise(resolve => {
     const port = chrome.tabs.connect(tab.id, { name: "mariner-recording" });
@@ -212,7 +253,7 @@ function send(tab, file) {
     void (async () => {
       try {
         port.postMessage({
-          type: "meta", name: file.name, mime: file.type, size: file.size, seconds: session.seconds, consent
+          type: "meta", name: file.name, mime: file.type, size: file.size, seconds: session.seconds, consent, liveId: session.liveId
         });
         // Extension messages carry text only, so the audio travels as base64 pieces.
         for (let offset = 0; offset < file.size; offset += 768 * 1024) {
@@ -228,16 +269,19 @@ function send(tab, file) {
 
 async function deliver() {
   show("sending", "웹 앱으로 보내고 있어요…", "웹 앱에서 확인 창이 뜨면 선택해 주세요.");
-  const tab = await findApp();
+  const tab = session.tab ?? await findApp();
   const result = tab ? await send(tab, session.file) : {
     ok: false, reason: "열려 있는 Mariner Hub 웹 앱을 찾지 못했어요. 웹 앱을 연 뒤 다시 보내 주세요."
   };
+  session.port?.disconnect();
+  session.tab = null;
+  byId("live").textContent = "";
   if (!result.ok) {
     show("undelivered", "웹 앱에 넣지 못했어요", result.reason || "다시 보내거나 파일로 저장해 주세요.");
     return;
   }
   window.removeEventListener("beforeunload", warnBeforeClosing);
-  show("sent", "웹 앱에 넣었어요", "웹 앱에서 전사를 시작해 주세요.");
+  show("sent", "웹 앱에 넣었어요", result.automatic ? "웹 앱에서 전사를 마무리해요." : "웹 앱에서 전사를 시작해 주세요.");
   await chrome.tabs.update(tab.id, { active: true });
   await chrome.windows.update(tab.windowId, { focused: true });
   setTimeout(closeWindow, 1200);

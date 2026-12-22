@@ -27,6 +27,34 @@
   });
 
   chrome.runtime.onConnect.addListener(port => {
+    if (port.name === "mariner-live") {
+      // Only the dedicated app page may receive audio before the file is complete.
+      if (!location.pathname.endsWith("/peer-review/") && !location.pathname.endsWith("/peer-review/index.html")) {
+        port.disconnect();
+        return;
+      }
+      let id;
+      const relay = event => {
+        if (event.source !== window || event.data?.source !== "mariner-hub-app" || !id || event.data.id !== id) return;
+        if (event.data.type === "live-ready") port.postMessage({ type: "live-ready" });
+      };
+      window.addEventListener("message", relay);
+      port.onMessage.addListener(message => {
+        if (message.type === "live-start" && message.consent && !id) {
+          id = message.id;
+          post({ type: "live-start", id });
+        }
+        if (message.type === "live-block" && id) {
+          const bytes = Uint8Array.from(atob(message.audio), char => char.charCodeAt(0));
+          post({ type: "live-block", id, audio: new Float32Array(bytes.buffer) });
+        }
+      });
+      port.onDisconnect.addListener(() => {
+        window.removeEventListener("message", relay);
+        if (id) post({ type: "live-disconnect", id });
+      });
+      return;
+    }
     if (port.name !== "mariner-recording") return;
     const parts = [];
     let meta = null;
@@ -40,9 +68,9 @@
         return;
       }
       answer = data => port.postMessage({
-        type: "result", ok: data.type === "recording-accepted", reason: data.reason ?? ""
+        type: "result", ok: data.type === "recording-accepted", automatic: data.automatic, reason: data.reason ?? ""
       });
-      post({ type: "recording", file, seconds: meta.seconds, consent: meta.consent });
+      post({ type: "recording", file, seconds: meta.seconds, consent: meta.consent, liveId: meta.liveId });
     });
     port.onDisconnect.addListener(() => {
       answer = null;

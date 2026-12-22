@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "다음 대화 한 문장",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "동료평가 대화를 녹음해 Mariner Hub 웹 앱으로 보내고, 다음 대화에서 써볼 문장을 꺼내 써요.",
   "minimum_chrome_version": "139",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
