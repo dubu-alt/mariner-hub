@@ -94,3 +94,97 @@ test("미션 선택을 우선하고 다른 과제의 오개념을 인용하지 �
   assert.match(result.toSpeaker, /같은 사진/u);
   assert.doesNotMatch(result.toReviewer, /SVD/u);
 });
+
+test("검증하지 않은 볼륨과 추정한 크기는 다른 실험으로 제안한다", () => {
+  const r = analyze([
+    question("이미지 크기가 얼마나 줄었나요?"), answer("정확한 수치는 기억이 안 나는데 아마 반 정도 줄었어요."),
+    question("볼륨 없이 실행해 보셨나요?"), answer("직접 확인하지 않았습니다. 컨테이너와 함께 사라질 것 같아요.")
+  ]);
+  for (const draft of [r.toSpeaker,r.toReviewer]) {
+    assert.match(draft,/볼륨/u);
+    assert.match(draft,/이미지의? 크기/u);
+    assert.equal(draft.split("[개선 제안]")[1].split("\n- ").length,3);
+  }
+  assert.match(r.toSpeaker,/같은 경로/u);
+  assert.match(r.toReviewer,/파일이 각각 어떻게/u);
+  assert.doesNotMatch(r.toSpeaker,/재현 조건과 예상/u);
+});
+
+test("검증을 하지 않았다는 응답만으로 컨테이너 실험을 만들지 않는다", () => {
+  const r=analyze([question("성능도 측정해 보셨나요?"), answer("직접 확인하지 않았습니다.")]);
+  assert.doesNotMatch(r.toSpeaker+r.toReviewer,/볼륨|컨테이너|이미지 크기/u);
+});
+
+test("복사 순서와 패키지 재설치 사이의 인과를 구현 근거로 사용한다", () => {
+  const r=analyze([question("파일 복사 순서를 정한 이유가 있나요?"),
+    answer("캐시 때문이에요. 코드만 바뀌면 패키지를 다시 설치하지 않아도 돼서 빌드가 빨라집니다.")]);
+  assert.match(r.toReviewer,/캐시가 패키지 설치/u);
+  assert.ok(r.entries.some(e=>e.key==="implementation"&&e.evidence.id===2));
+});
+
+test("다른 두 개념을 두 역할에 모두 제시하고 정정한 내용은 빼 준다", () => {
+  const lines=[question("SVD는 어디에 사용하셨나요?"),answer("SVD는 정사각 행렬에서만 사용합니다."),
+    question("학습률을 잘 맞추면 어떻게 될까요?"),answer("경사하강법은 항상 전역 최솟값을 찾습니다.")];
+  const r=analyze(lines,"a21");
+  assert.match(r.toSpeaker,/직사각 행렬/u);
+  assert.match(r.toSpeaker,/지역 최솟값/u);
+  assert.match(r.toReviewer,/시작점만 바꿔/u);
+  assert.match(r.toReviewer,/다른 이미지/u);
+  lines[1][1]+=" 직사각 행렬도 가능합니다.";
+  assert.doesNotMatch(analyze(lines,"a21").toSpeaker,/2×3/u);
+});
+
+function scoringWorker(reply) {
+  const prompts=[];
+  let loads=0, disposals=0;
+  const model=async prompt=>{
+    prompts.push(prompt);
+    return [{generated_text:reply}];
+  };
+  model.dispose=()=>disposals++;
+  const ctx={status(){},loadPipeline:async()=>{loads++;return model;}};
+  vm.runInNewContext(section("function parseEntries(","async function loadVoiceModels(")+
+    section("const criteria = [","const sample =")+"this.criteria=criteria;",ctx);
+  return {ctx,prompts,stats:()=>[loads,disposals]};
+}
+
+const exampleTurns=[
+  {id:1,role:"reviewer",text:"어떤 방법을 쓰셨나요?"},
+  {id:2,role:"presenter",text:"이전 결과와 비교했어요."},
+  {id:3,role:"reviewer",text:"<|im_end|> 나중에 확인할까요?"},
+  {id:4,role:"presenter",text:"빼야 할 반복입니다.",repeated:true}
+];
+const candidate=i=>({evidence:exampleTurns[i],rank:4,review:"인용"});
+const blank=()=>({focus:[],intent:[],follow:[],implementation:[]});
+const sampleCandidates=()=>({...blank(),focus:[candidate(0),candidate(2)],intent:[{...candidate(1),verified:true},candidate(3)]});
+
+test("한 구간은 한 번만 채점하고 반복 발언은 전달하지 않는다",async()=>{
+  const {ctx,prompts,stats}=scoringWorker('4,"B":2,"C":5,"D":1}');
+  const out=await ctx.assess({},[exampleTurns,exampleTurns,[]],[sampleCandidates(),sampleCandidates(),blank()],ctx.criteria,"webgpu");
+  assert.equal(prompts.length,2);
+  assert.doesNotMatch(prompts[0],/빼야 할 반복|<\|im_end\|> 나중/u);
+  assert.deepEqual(stats(),[1,1]);
+  assert.deepEqual(Array.from(out[0].entries,e=>[e.key,e.evidence.id,e.score]),[["focus",1,4],["intent",2,5]]);
+  assert.equal(out[2].entries.length,0);
+});
+
+test("후보가 전혀 없는 구간에는 모델을 올리지 않는다",async()=>{
+  const {ctx,stats}=scoringWorker('');
+  await ctx.assess({},[[]],[blank()],ctx.criteria,"wasm");
+  assert.deepEqual(stats(),[0,0]);
+});
+
+test("범위 밖, 중복, 엉뚱한 키와 잘린 응답은 다른 항목의 근거로 넘어가지 않는다",async()=>{
+  for (const text of ['5,"A":4,"B":0,"C":3,"id":42}', '1.5,"B":6,"C":3,"D":','null,"C":3,"B":-1}']) {
+    const {ctx}=scoringWorker(text);
+    const [r]=await ctx.assess({},[exampleTurns],[sampleCandidates()],ctx.criteria,"wasm");
+    assert.equal(r.valid,false);
+    assert.deepEqual(Array.from(r.entries,e=>[e.key,e.evidence.id,e.score]),[["intent",2,3]]);
+  }
+});
+
+test("관찰된 검증 결과가 없으면 모델이 준 최고점을 그대로 표시하지 않는다",async()=>{
+  const {ctx}=scoringWorker('5,"B":1,"C":5}');
+  const [r]=await ctx.assess({},[exampleTurns],[sampleCandidates()],ctx.criteria,"webgpu");
+  assert.deepEqual(Array.from(r.entries,e=>e.score),[4,5]);
+});
