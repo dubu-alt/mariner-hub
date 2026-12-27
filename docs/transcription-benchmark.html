@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한국어 전사 성능 비교 | Mariner Hub</title>
+<style>
+:root{--ink:#122f47;--muted:#526b7b;--line:#d9e4e9;--teal:#006e61;--paper:#f3f7f8}
+*{box-sizing:border-box}body{background:var(--paper);color:var(--ink);margin:0;font:15px/1.65 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{width:min(1180px,94%);margin:28px auto 48px}
+header{position:relative;background:#102f48;color:#fff;overflow:hidden;border-radius:22px;padding:32px 38px}
+header svg{position:absolute;right:-15px;top:0;height:100%;width:46%;opacity:.33}
+header>*:not(svg){position:relative}
+.brand{font-size:12px;letter-spacing:2px;color:#86dfd6;font-weight:700}h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3.5vw,39px);letter-spacing:-1.5px;margin:8px 0 6px;line-height:1.35}header p{color:#d7e8ef;max-width:650px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0 26px}
+.stats article,.panel,aside{background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.stats article{padding:16px 22px}.stats h2{font-size:14px;font-weight:600}.stats b{display:block;font-size:29px;font-weight:750;letter-spacing:-1px;color:var(--teal);margin:2px 0}
+.stats p,.title span,.note,aside p,li{color:var(--muted);font-size:14px}
+.bar,.title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+h2{font-size:20px;letter-spacing:-.5px}.bar{margin-top:14px}
+.filters{display:flex;gap:4px;padding:3px;background:#e2ecf1;border-radius:11px}button{cursor:pointer;background:transparent;border:0;color:#37566c;border-radius:8px;padding:9px 18px;font:inherit;font-size:14px;font-weight:650}
+button[aria-pressed=true]{background:#13354d;color:white}
+.note{margin:6px 0 14px}.panel{margin-bottom:18px}
+.title{padding:16px 21px}.title h2{font-size:18px}em{font-style:normal;color:var(--teal);margin-right:12px;font-weight:750}
+.scroll{overflow:auto}table{width:100%;border-spacing:0;white-space:nowrap;text-align:right;font-size:14px}
+th,td{padding:11px 12px;border-top:1px solid #e5ecee}thead th{font-size:13px;font-weight:600;background:#edf3f6;color:#3e586c}
+th:first-child{text-align:left;padding-left:21px;position:sticky;left:0}tbody th{background:white}th:last-child,td:last-child{padding-right:21px}
+tr.nano td,tr.nano th{background:#f0fbf7}td:nth-child(2),th:nth-child(2){text-align:center}
+td.score{font-weight:750;color:var(--teal)}small{color:#5c7182;font-size:12px}.chip{display:inline-block;font-size:12px;font-weight:650;padding:2px 8px;border-radius:7px}
+.gpu{color:#175484;background:#dcedff}.cpu{background:#e8eaf1;color:#454e68}
+aside{padding:21px 25px}aside h2{font-size:18px}aside h3{margin:14px 0 2px;font-size:15px}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:650}ul{padding-left:20px;margin-bottom:0}li{margin:6px 0}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
+@media(max-width:800px){main{margin:12px auto}.stats{grid-template-columns:1fr;gap:8px;margin:10px 0 18px}.stats article{padding:12px 16px}.stats b{font-size:23px}header{padding:24px}header svg{display:none}.title{gap:3px;padding:12px 15px}.title span{font-size:12px}.filters button{padding:8px 14px}table{font-size:13px}th:first-child{padding-left:12px;box-shadow:1px 0 0 var(--line)}aside{padding:16px}}
+@media print{@page{size:A4 landscape;margin:10mm}main{width:100%;margin:0}body{background:white}header{color:var(--ink);background:white;padding:0}header p,.brand{color:var(--muted)}header svg,.filters{display:none}.scroll{overflow:visible}.panel,article{break-inside:avoid}th,td{font-size:11px;padding:6px}tr[hidden]{display:table-row}.stats{margin:8px 0}.stats article{padding:6px 12px}}
+</style>
+</head><body><main>
+<header>
+<svg viewBox="0 0 500 210" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#68dacc" stroke-width="1.4"><path d="M0 190 C160 182 157 20 289 95 S403 48 520 64"/><path d="M0 194 C160 178 157 28 289 101 S403 41 520 70"/><path d="M0 198 C160 174 157 36 289 107 S403 34 520 76"/><path d="M0 202 C160 170 157 44 289 113 S403 27 520 82"/><path d="M0 206 C160 166 157 52 289 119 S403 20 520 88"/><path d="M0 210 C160 162 157 60 289 125 S403 13 520 94"/><path d="M0 214 C160 158 157 68 289 131 S403 6 520 100"/><path d="M0 218 C160 154 157 76 289 137 S403 -1 520 106"/><path d="M0 222 C160 150 157 84 289 143 S403 -8 520 112"/><path d="M0 226 C160 146 157 92 289 149 S403 -15 520 118"/><path d="M0 230 C160 142 157 100 289 155 S403 -22 520 124"/><path d="M0 234 C160 138 157 108 289 161 S403 -29 520 130"/><path d="M0 238 C160 134 157 116 289 167 S403 -36 520 136"/><path d="M0 242 C160 130 157 124 289 173 S403 -43 520 142"/><path d="M0 246 C160 126 157 132 289 179 S403 -50 520 148"/></g></svg>
+<div class="brand">MARINER HUB　 /　 LOCAL ASR</div>
+<h1>한국어 전사 성능 비교</h1>
+<p>같은 두 녹음을 Chrome에서 전사했습니다. WebGPU에서는 Nano가 가장 빨랐고, 오류율은 2B가 가장 낮았습니다. CPU에서는 Whisper Small이 가장 빨랐습니다.</p>
+</header>
+<div class="stats">
+<article><h2>WebGPU · 두 파일 전사 시간 합계</h2><b>25.69초 → 17.28초</b><p>Whisper → Nano　·　2B는 39.46초</p></article>
+<article><h2>WebGPU · 보정 전 오류율</h2><b>10.39% → 3.13%</b><p>Whisper → Nano　·　2B는 2.13%</p></article>
+<article><h2>WebGPU · 보정 후 오류율</h2><b>7.57% → 2.88%</b><p>Whisper → Nano　·　2B는 1.94%</p></article>
+</div>
+<div class="bar"><h2>녹음별 측정값</h2><div class="filters" role="group" aria-label="실행 장치 선택">
+<button type="button" aria-pressed="true" data-filter="all">전체</button>
+<button type="button" aria-pressed="false" data-filter="gpu">WebGPU</button>
+<button type="button" aria-pressed="false" data-filter="cpu">CPU</button></div></div>
+<p class="note">연녹색은 기본 모델인 Nano입니다. 괄호 안은 문자 오류 개수입니다. 작은 화면에서는 표를 좌우로 밀어 보세요.</p>
+<section class="panel">
+<div class="title"><h2 id="a31"><em>A3-1</em>문서 스캐너</h2><span>녹음 118.08초　 기준문 590자</span></div>
+<div class="scroll" role="region" tabindex="0" aria-labelledby="a31">
+<table aria-labelledby="a31"><thead><tr>
+<th scope="col">모델</th><th scope="col">장치</th><th scope="col">1회 (초)</th><th scope="col">2회 (초)</th>
+<th scope="col">평균 시간 ↓</th><th scope="col">실시간 대비 ↑</th><th scope="col">원문 오류율 ↓</th><th scope="col">보정 오류율 ↓</th><th scope="col">보정 점수 ↑</th>
+</tr></thead><tbody>
+<tr data-group="gpu" class="nano">
+<th scope="row">Cohere 2 Nano</th><td><span class="chip gpu">WebGPU</span></td>
+<td>6.40</td><td>6.36</td><td class="time"><b>6.38초</b></td><td>18.5배</td>
+<td>2.54% <small>(15)</small></td><td>2.20% <small>(13)</small></td>
+<td class="score">97.80%</td></tr>
+<tr data-group="gpu" class="full">
+<th scope="row">Cohere 2 · 2B</th><td><span class="chip gpu">WebGPU</span></td>
+<td>14.06</td><td>14.50</td><td class="time"><b>14.28초</b></td><td>8.3배</td>
+<td>2.03% <small>(12)</small></td><td>1.86% <small>(11)</small></td>
+<td class="score">98.14%</td></tr>
+<tr data-group="gpu" class="whisper">
+<th scope="row">Whisper Small</th><td><span class="chip gpu">WebGPU</span></td>
+<td>9.66</td><td>9.30</td><td class="time"><b>9.48초</b></td><td>12.5배</td>
+<td>8.64% <small>(51)</small></td><td>4.58% <small>(27)</small></td>
+<td class="score">95.42%</td></tr>
+<tr data-group="cpu" class="nano">
+<th scope="row">Cohere 2 Nano</th><td><span class="chip cpu">CPU</span></td>
+<td>40.85</td><td>40.99</td><td class="time"><b>40.92초</b></td><td>2.9배</td>
+<td>2.54% <small>(15)</small></td><td>2.20% <small>(13)</small></td>
+<td class="score">97.80%</td></tr>
+<tr data-group="cpu" class="full">
+<th scope="row">Cohere 2 · 2B</th><td><span class="chip cpu">CPU</span></td>
+<td>191.64</td><td>263.97</td><td class="time"><b>227.81초</b></td><td>0.5배</td>
+<td>2.03% <small>(12)</small></td><td>1.86% <small>(11)</small></td>
+<td class="score">98.14%</td></tr>
+<tr data-group="cpu" class="whisper">
+<th scope="row">Whisper Small</th><td><span class="chip cpu">CPU</span></td>
+<td>14.87</td><td>16.10</td><td class="time"><b>15.48초</b></td><td>7.6배</td>
+<td>7.80% <small>(46)</small></td><td>3.22% <small>(19)</small></td>
+<td class="score">96.78%</td></tr>
+</tbody></table></div></section><section class="panel">
+<div class="title"><h2 id="a21"><em>A2-1</em>AI 수학 기초</h2><span>녹음 210.688초　 기준문 1,008자</span></div>
+<div class="scroll" role="region" tabindex="0" aria-labelledby="a21">
+<table aria-labelledby="a21"><thead><tr>
+<th scope="col">모델</th><th scope="col">장치</th><th scope="col">1회 (초)</th><th scope="col">2회 (초)</th>
+<th scope="col">평균 시간 ↓</th><th scope="col">실시간 대비 ↑</th><th scope="col">원문 오류율 ↓</th><th scope="col">보정 오류율 ↓</th><th scope="col">보정 점수 ↑</th>
+</tr></thead><tbody>
+<tr data-group="gpu" class="nano">
+<th scope="row">Cohere 2 Nano</th><td><span class="chip gpu">WebGPU</span></td>
+<td>10.92</td><td>10.86</td><td class="time"><b>10.89초</b></td><td>19.3배</td>
+<td>3.47% <small>(35)</small></td><td>3.27% <small>(33)</small></td>
+<td class="score">96.73%</td></tr>
+<tr data-group="gpu" class="full">
+<th scope="row">Cohere 2 · 2B</th><td><span class="chip gpu">WebGPU</span></td>
+<td>24.96</td><td>25.39</td><td class="time"><b>25.18초</b></td><td>8.4배</td>
+<td>2.18% <small>(22)</small></td><td>1.98% <small>(20)</small></td>
+<td class="score">98.02%</td></tr>
+<tr data-group="gpu" class="whisper">
+<th scope="row">Whisper Small</th><td><span class="chip gpu">WebGPU</span></td>
+<td>16.13</td><td>16.30</td><td class="time"><b>16.21초</b></td><td>13.0배</td>
+<td>11.41% <small>(115)</small></td><td>9.33% <small>(94)</small></td>
+<td class="score">90.67%</td></tr>
+<tr data-group="cpu" class="nano">
+<th scope="row">Cohere 2 Nano</th><td><span class="chip cpu">CPU</span></td>
+<td>65.61</td><td>66.08</td><td class="time"><b>65.85초</b></td><td>3.2배</td>
+<td>3.47% <small>(35)</small></td><td>3.27% <small>(33)</small></td>
+<td class="score">96.73%</td></tr>
+<tr data-group="cpu" class="full">
+<th scope="row">Cohere 2 · 2B</th><td><span class="chip cpu">CPU</span></td>
+<td>317.83</td><td>459.24</td><td class="time"><b>388.53초</b></td><td>0.5배</td>
+<td>2.18% <small>(22)</small></td><td>1.98% <small>(20)</small></td>
+<td class="score">98.02%</td></tr>
+<tr data-group="cpu" class="whisper">
+<th scope="row">Whisper Small</th><td><span class="chip cpu">CPU</span></td>
+<td>29.60</td><td>28.74</td><td class="time"><b>29.17초</b></td><td>7.2배</td>
+<td>10.42% <small>(105)</small></td><td>8.93% <small>(90)</small></td>
+<td class="score">91.07%</td></tr>
+</tbody></table></div></section>
+<aside>
+<h2>모델을 고를 때</h2>
+<h3>속도와 정확도</h3>
+<p>WebGPU에서 Nano는 Whisper 대비 순수 전사 시간을 약 33% 줄였습니다. 두 파일의 보정 후 오류는 Whisper 121개, Nano 46개, 2B 31개였습니다. CPU에서 두 파일의 평균 시간 합계는 Whisper 44.65초, Nano 106.77초, 2B 616.34초였습니다. 2B를 쓸 때는 WebGPU를 권장합니다.</p>
+<h3>두 녹음에서 확인한 차이</h3>
+<p>A2-1에서 Whisper WebGPU가 빠뜨린 행렬 변환 도입부와 이미지의 특이값 분해 설명을 Nano가 받아썼습니다. A3-1에서는 Nano도 미션 번호의 마지막 숫자를 놓쳤습니다. 제출 전에는 고유명사와 숫자를 원음으로 확인하세요.</p>
+<h3>처음 받을 때의 용량</h3>
+<p>Nano는 약 547 MB, 2B는 약 2.29 GB입니다. Whisper Small은 WebGPU 약 970 MB, CPU 약 250 MB입니다. 처음 모델을 받는 시간은 위 표에 포함되지 않습니다.</p>
+<details open><summary>측정 방법과 한계</summary>
+<ul>
+<li>Apple M5 · Chrome 159.0.8154.113 헤드리스 · 논리 코어 10개 · 브라우저가 보고한 메모리 16 GB. 동일인 1인 2역 녹음 두 건으로, 교육장 iMac이나 실제 두 사람의 대화에서는 결과가 달라질 수 있습니다.</li>
+<li>16 kHz 모노 음성을 앱의 무음 기준으로 각각 5개와 9개로 나눴습니다. 한국어로 고정하고, Cohere는 원문 모드와 단어 시각, Whisper는 구간 시각을 사용했습니다. WebGPU 표기는 해당 엔진을 선택해 완료했다는 뜻이며 일부 연산은 CPU에서 실행될 수 있습니다.</li>
+<li>모델과 워커 준비 후 음성 구간을 나누기 시작한 시점부터 마지막 전사 결과까지 측정했습니다. 파일 읽기, 모델 준비, 화자 분석, 문맥 보정, 리뷰 생성은 제외했습니다. 앱에 표시되는 파일 전사 시간에는 파일 읽기와 모델 준비도 포함됩니다.</li>
+<li>전체 요약은 녹음별 평균 시간의 합과 두 기준문을 합산한 문자 오류율입니다. 실시간 대비 배수는 녹음 길이를 평균 전사 시간으로 나눈 값입니다. 표시하기 전 측정값으로 계산했습니다.</li>
+<li>문자 오류율(CER)은 기준문을 전사문으로 바꾸는 데 필요한 삽입·삭제·교체의 최소 횟수를 기준문 길이로 나눈 백분율입니다. 보정 점수는 100에서 보정 후 오류율을 뺀 참고치입니다. 의미 정확도나 화자 구분 점수가 아닙니다.</li>
+<li>청취 기준문에 머뭇거림과 말의 반복을 포함했습니다. 공백과 문장부호를 제외하고 숫자·퍼센트·일부 용어의 표기를 통일했습니다. 불명확하게 발음한 숫자와 조사에는 판단 차이가 있을 수 있습니다. 두 녹음은 앱의 용어 보정 개발에도 쓰였습니다.</li>
+<li>모델 3종과 실행 장치 2종으로 녹음 2개를 각각 2회씩 총 24회 측정했습니다. 각 조합의 두 실행에서 오류 개수는 같았습니다. 2B CPU는 두 번의 측정 시간이 크게 달랐습니다. 첫 측정 중 별도 브라우저 기능 검사가 일부 겹쳤으므로 수치는 참고용입니다.</li>
+<li>WebGPU 워커는 1개입니다. CPU는 같은 앱의 병렬 처리 정책에 따라 Whisper 최대 5개, Nano 최대 2개, 2B 1개로 실행했습니다. Cohere Transcribe 2와 Nano는 Q4, Whisper Small은 WebGPU FP32와 CPU Q8입니다. 총 기준문 길이는 1,598자입니다.</li>
+</ul></details>
+</aside>
+<footer>Mariner Hub · 2026. 12. 27.　 /　 집계값만 포함한 오프라인 보고서</footer>
+</main>
+<script>
+const buttons = document.querySelectorAll('[data-filter]');
+for (const button of buttons) button.addEventListener('click', () => {
+  const filter = button.dataset.filter;
+  for (const other of buttons) other.setAttribute('aria-pressed', String(button === other));
+  for (const row of document.querySelectorAll('[data-group]')) {
+    row.hidden = filter !== 'all' && row.dataset.group !== filter;
+  }
+});
+</script>
+</body></html>

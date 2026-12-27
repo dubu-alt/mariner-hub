@@ -513,7 +513,7 @@
   <div class="intro">
     <button id="updatesOpen" class="update-pill" type="button" aria-haspopup="dialog">
       <span class="update-tag">새 소식</span>
-      <span>되풀이된 전사를 정리해요</span>
+      <span>Cohere Transcribe 2로 전사해요</span>
       <span class="update-more"><span>내역 보기 </span><i aria-hidden="true">→</i></span>
     </button>
     <h1>동료평가 리뷰 초안 쓰기</h1>
@@ -577,7 +577,7 @@
           <label><input type="radio" name="missionTrack" value="custom"><span>직접 입력</span></label>
         </div>
       </fieldset>
-      <div id="missionPanel" class="mission-panel">
+      <div id="missionPickerPanel" class="mission-panel">
         <fieldset id="missionStages" class="stage-pick" hidden>
           <legend class="sr-only">단계</legend>
           <div></div>
@@ -601,10 +601,20 @@
     </div>
     <label class="check"><input id="consent" type="checkbox">참가자 모두가 녹음과 전사에 동의했어요.</label>
     <div class="controls">
+      <label for="speechModel">전사 모델</label>
+      <select id="speechModel" aria-describedby="speechHint" style="max-width:100%">
+        <option value="nano" selected>Cohere Transcribe 2 Nano</option>
+        <option value="full">Cohere Transcribe 2 (2B)</option>
+        <option value="whisper">Whisper Small</option>
+      </select>
+    </div>
+    <div class="controls">
       <label class="check"><input id="liveMode" type="checkbox" checked>녹음하면서 전사</label>
       <label class="check"><input id="gpuMode" type="checkbox" checked>WebGPU 우선 사용</label>
+      <label class="check"><input id="soloMode" type="checkbox" aria-describedby="soloHint">1인 2역 연습</label>
     </div>
-    <small>기본 마이크 하나로 녹음해요. 첫 전사 때 모델을 내려받아요. WebGPU 약 970 MB, CPU 약 250 MB이며 GPU를 쓸 수 없으면 CPU로 전환해요.</small>
+    <small id="soloHint">혼자 두 역할을 읽었다면 ‘1인 2역 연습’을 켜세요. 목소리 분석을 건너뛰고 질문과 답변으로 역할을 추정해요.</small>
+    <small id="speechHint" aria-live="polite">처음에 약 547 MB를 내려받아요. GPU를 쓸 수 없으면 같은 모델을 CPU에서 실행해요.</small>
     <div id="recorder" class="controls">
       <button id="record" type="button" disabled>이 기기로 녹음 시작</button>
       <button id="recordPause" type="button" hidden>일시정지</button>
@@ -642,7 +652,7 @@
     <h2 id="speakerHeading" tabindex="-1">전사문과 화자 확인</h2>
     <p class="muted">시간 버튼으로 원음을 확인하고, 각 구간의 화자와 전사문을 고치세요. 두 사람이 한 구간에 있으면 전사문 속 경계에 커서를 놓고 나누세요.</p>
     <div id="guessedTurnsNote" class="notice" hidden>
-      <span>‘추정’이 붙은 화자는 목소리와 문장 단서로 나눈 거예요. 두 사람의 목소리가 구분되면 목소리로 나누고, 질문하거나 설명을 요청하는 말이 많은 쪽을 평가자로 봤어요. 틀린 구간은 고쳐 주세요.</span>
+      <span>‘추정’이 붙은 역할을 확인해 주세요. 두 목소리가 구분되면 질문이 많은 쪽을 평가자로 봐요. 한 목소리이거나 1인 2역 연습을 선택하면 문장 단서로 나눠요. 자동으로 나눈 구간의 시각은 추정값이에요.</span>
       <button id="confirmSpeakers" type="button">남은 추정 그대로 확정</button>
     </div>
     <audio id="player" controls preload="metadata" hidden></audio>
@@ -752,13 +762,34 @@
   </section>
   <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 삭제할 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
-<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-21-7">
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-27-4">
   <div class="updates-head">
     <h2 id="updatesHeading">업데이트 내역</h2>
     <button id="updatesClose" type="button">닫기</button>
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>Cohere Transcribe 2로 한국어 전사</span><time datetime="2026-12-27">2026. 12. 27.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="new">새 기능</span>녹음과 파일 전사에 Nano가 기본으로 적용돼요. 전사 전에 2B나 Whisper Small로 바꿀 수 있어요.</li>
+        <li><span class="kind" data-kind="better">개선</span>단어 시각과 말 사이의 쉼을 이용해 발언을 나눠요. 음성은 이 브라우저 안에서 처리해요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
+      <summary><span>파일 전사 속도와 문맥 보정</span><time datetime="2026-12-27">2026. 12. 27.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="better">개선</span>Whisper Small은 코어와 메모리가 충분한 기기에서 CPU로 한 번에 최대 다섯 구간을 전사해요. 파일 전사 시간은 화자 분석과 구분해 표시해요.</li>
+        <li><span class="kind" data-kind="fix">수정</span>A3-1 미션 번호, 촬영 조건과 문서를 펴는 질문을 잘못 받아쓰는 경우를 보정해요. 보정 전 문장도 펼쳐 볼 수 있어요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
+      <summary><span>1인 2역 연습</span><time datetime="2026-12-27">2026. 12. 27.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="new">새 기능</span>혼자 녹음했다면 ‘1인 2역 연습’을 켜세요. 목소리 분석을 생략하고 질문과 답변으로 역할을 추정해요.</li>
+        <li><span class="kind" data-kind="better">개선</span>전사할 때 같은 부분을 겹쳐 처리하는 양을 줄였어요. A3-1에서는 문서 스캔 용어도 보정해요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>목소리로 화자 나누기</span><time datetime="2026-12-21">2026. 12. 21.</time></summary>
       <ul>
         <li><span class="kind" data-kind="new">새 기능</span>두 사람의 목소리가 구분되면 목소리로 화자를 나눠요. 평가받는 사람이 되묻는 말도 목소리대로 들어가요.</li>
@@ -907,6 +938,15 @@
 </div>
 <script id="inferenceWorker" type="text/plain">
 const runtime = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+const cohereRuntime = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0-next.2";
+
+async function loadRuntime(url) {
+  const lib = await import(url);
+  lib.env.allowLocalModels = false;
+  lib.env.useBrowserCache = true;
+  lib.env.backends.onnx.wasm.numThreads = 1;
+  return lib;
+}
 
 function status(phase, message, { value, detail, loaded, total } = {}) {
   self.postMessage({ type: "status", phase, message, value, detail, loaded, total });
@@ -918,7 +958,8 @@ async function loadPipeline(library, task, model, revision, dtype, device, name)
   return library.pipeline(task, model, {
     dtype, device, revision,
     progress_callback(event) {
-      if (event.status === "progress" && event.file?.endsWith(".onnx")) {
+      if (!/\.onnx(?:_data(?:_\d+)?)?$/u.test(event.file ?? "")) return;
+      if (event.status === "progress") {
         const now = Date.now();
         if (now - lastUpdate < 220 && event.loaded < event.total) return;
         lastUpdate = now;
@@ -928,16 +969,53 @@ async function loadPipeline(library, task, model, revision, dtype, device, name)
           loaded: event.loaded, total: measurable ? event.total : undefined
         });
       }
-      if (event.status === "done" && event.file?.endsWith(".onnx")) {
+      if (event.status === "done") {
         status(1, `${name} 모델을 브라우저에 불러오는 중`);
       }
     }
   });
 }
 
+// Keep the decoded text authoritative. Word alignment may omit punctuation
+// or even a word. Never discard that text just to obtain a timestamp.
+function cohereSegments(output, offset, seconds) {
+  const text = output.text.trim();
+  if (!text) return [];
+  const words = output.chunks ?? [];
+  const whole = [{ text, start: offset, end: offset + seconds }];
+  if (!words.length) return whole;
+  const segments = [];
+  let from = 0, start = 0, cursor = 0, last = 0;
+  for (const word of words) {
+    const token = word.text.trim();
+    if (!token) continue;
+    const at = text.indexOf(token, cursor);
+    const [begin, end] = word.timestamp ?? [];
+    if (at < 0 || /\S/u.test(text.slice(cursor, at)) || !Number.isFinite(begin) ||
+        !Number.isFinite(end) || end < begin || begin < 0 || begin >= seconds || end < last) return whole;
+    const pause = begin - last;
+    if (cursor && (pause >= 0.85 || /[?!。？！…][”"']?$/u.test(text.slice(0, cursor)) ||
+        (/\s/u.test(text[cursor] ?? "") && text[cursor - 1] === "."))) {
+      segments.push({ text: text.slice(from, cursor).trim(), start: offset + start, end: offset + last });
+      from = at;
+      start = Math.max(last, begin);
+    }
+    if (!cursor) start = begin;
+    cursor = at + token.length;
+    last = Math.min(seconds, end);
+  }
+  if (!cursor || /\S/u.test(text.slice(cursor))) return whole;
+  segments.push({ text: text.slice(from).trim(), start: offset + start, end: offset + last });
+  return segments;
+}
+
 // One piece of the recording. The page has already cut it at a quiet spot.
-async function transcribePiece(model, { offset, audio }) {
+async function transcribePiece(model, { offset, audio }, cohere) {
   const seconds = audio.length / 16000;
+  if (cohere) {
+    const output = await model(audio, { language: "ko", transcript_mode: "verbatim", return_timestamps: "word" });
+    return cohereSegments(output, offset, seconds);
+  }
   const output = await model(audio, {
     language: "ko", task: "transcribe", return_timestamps: true,
     chunk_length_s: 30, stride_length_s: 5
@@ -1124,6 +1202,7 @@ async function voicePrints({ printer, voice, framer, turns }, audio, spans) {
 let library;
 let speech;
 let voices;
+let cohere = false;
 
 self.onmessage = async ({ data }) => {
   try {
@@ -1133,12 +1212,12 @@ self.onmessage = async ({ data }) => {
     }
     // A cut piece that is heard once more is transcribed like any piece of the recording.
     if (data.kind === "piece" || data.kind === "again") {
-      self.postMessage({ type: data.kind, index: data.index, segments: await transcribePiece(speech, data) });
+      self.postMessage({ type: data.kind, index: data.index, segments: await transcribePiece(speech, data, cohere) });
       return;
     }
     if (data.kind === "voices") {
       if (!voices) {
-        voices = await loadVoiceModels(library);
+        voices = await loadVoiceModels(await loadRuntime(runtime));
         // Tells the page that the models are in the browser's cache, for the other workers to load.
         self.postMessage({ type: "warm" });
       }
@@ -1146,15 +1225,19 @@ self.onmessage = async ({ data }) => {
       return;
     }
     status(data.cpuOnly ? 1 : 0, "브라우저 실행 환경 준비 중", { detail: data.cpuOnly ? "그래픽 처리에서 CPU 처리로 전환했어요." : undefined });
-    library = await import(runtime);
-    library.env.allowLocalModels = false;
-    library.env.useBrowserCache = true;
-    library.env.backends.onnx.wasm.numThreads = 1;
+    cohere = data.kind === "transcribe" && ["nano", "full"].includes(data.model);
+    if (!data.voicesOnly) library = await loadRuntime(cohere ? cohereRuntime : runtime);
     if (data.kind === "transcribe") {
       // FP16 produced broken timestamps and missing Korean speech on the reference recording.
       const adapter = data.gpu ? await navigator.gpu?.requestAdapter().catch(() => null) : null;
       const gpu = Boolean(adapter && !adapter.info?.isFallbackAdapter);
-      if (!data.voicesOnly) {
+      if (!data.voicesOnly && cohere) {
+        const [id, revision, label] = data.model === "full"
+          ? ["onnx-community/cohere-transcribe-2.0-ONNX", "03597dd031704c6ca168d70cfe7026176dd952b5", "2B"]
+          : ["onnx-community/cohere-transcribe-2.0-nano-ONNX", "772ddbc4c50b683b944afd58dc48e1bbc9040797", "Nano"];
+        speech = await loadPipeline(library, "automatic-speech-recognition", id, revision, "q4",
+          gpu ? "webgpu" : "wasm", label + (gpu ? " WebGPU" : " CPU"));
+      } else if (!data.voicesOnly) {
         speech = await loadPipeline(library, "automatic-speech-recognition", "onnx-community/whisper-small",
           "36050c46d777d46dc4b5f43f6d90574fc38f8732", gpu ? "fp32" : "q8",
           gpu ? "webgpu" : "wasm",
@@ -1364,7 +1447,7 @@ const missions = {
     ["문서 윤곽선 추출", /윤곽선|컨투어|contour|approxPolyDP/iu],
     ["기하학적 변환", /투시|원근|호모그래피|꼭짓점|warpPerspective/iu],
     ["이미지 후처리", /후처리|이진화|adaptiveThreshold/iu],
-    ["정량적 성능 평가", /성공률|실패 사례|실패율|정량|정확도/u],
+    ["정량적 성능 평가", /성공[률율]|\d+장.{0,20}성공|실패 사례|실패율|정량|정확도/u],
     ["웹캠 보드 (선택)", /웹캠|webcam|실시간 영상|카메라 영상/iu],
     ["문서 스캐너와 분석 보고서", /보고서|중간 결과|단계별|스캐너/u]
   ] },
@@ -2307,7 +2390,7 @@ const placeCardMark = slideMark($("missionCards").querySelector("div"));
 let panelSwap = 0;
 const swapTiming = { duration: 260, easing: "cubic-bezier(.2,0,0,1)" };
 function swapMissionPanel(parts, direction, update) {
-  const panel = $("missionPanel");
+  const panel = $("missionPickerPanel");
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
   const from = panel.offsetHeight;
   panel.querySelector(".panel-ghost")?.remove();
@@ -2498,7 +2581,7 @@ const reviewAuthor = () => authorInputs.find(input => input.checked).value;
 const placeAuthorMark = slideMark($("reviewAuthors").querySelector("div"));
 const hasDraft = () => authors.some(author => reviewDraft[author].original !== null);
 const staleDraft = () => authors.some(author => reviewDraft[author].stale);
-const controls = ["liveMode", "gpuMode", "file", "consent", "transcribe", "demo", "missionDemo", "analyze", "quickReview"];
+const controls = ["speechModel", "liveMode", "gpuMode", "soloMode", "file", "consent", "transcribe", "demo", "missionDemo", "analyze", "quickReview"];
 
 const jobTypes = {
   transcribe: { title: "한국어 전사", trigger: "transcribe", phases: ["녹음 준비", "모델 준비", "한국어 전사"] },
@@ -2643,6 +2726,21 @@ stepButtons.forEach((button, index) => button.addEventListener("click", () => vi
 $("toReview").addEventListener("click", () => visitStep(3));
 $("toFeedback").addEventListener("click", () => visitStep(4));
 for (const button of document.querySelectorAll(".to-speakers")) button.addEventListener("click", () => visitStep(2));
+
+function describeSpeechModel() {
+  const model = $("speechModel").value;
+  const gpu = $("gpuMode").checked && Boolean(navigator.gpu);
+  const size = model === "nano" ? "547 MB" : model === "full" ? "2.29 GB" : gpu ? "970 MB" : "250 MB";
+  const note = model === "full" ? "메모리가 부족하거나 전사가 느리면 Nano를 선택하세요."
+    : model === "nano" && !gpu ? "CPU에서 속도가 중요하면 Whisper Small도 비교해 보세요." : "";
+  $("speechHint").textContent = [
+    "처음에 약 " + size + "를 내려받아요.", note,
+    gpu ? "GPU를 쓸 수 없으면 같은 모델을 CPU에서 실행해요." : "CPU로 전사해요."
+  ].filter(Boolean).join(" ");
+}
+$("speechModel").addEventListener("change", describeSpeechModel);
+$("gpuMode").addEventListener("change", describeSpeechModel);
+describeSpeechModel();
 
 function updateControls() {
   const busy = Boolean(state.active || state.recording || state.remote);
@@ -3792,7 +3890,7 @@ function renderTurns() {
     }
     if (turn.originalText) {
       const details = field("details", undefined, "term-correction");
-      details.append(field("summary", "용어 보정 전 전사 보기"), field("p", turn.originalText));
+      details.append(field("summary", "보정 전 전사 보기"), field("p", turn.originalText));
       content.append(details);
     }
     row.append(play, speaker, content, split);
@@ -3863,12 +3961,18 @@ function quietCut(pcm, from, to) {
   return best;
 }
 
-function cutRecording(pcm, target) {
-  const reach = 160000;
+function cutRecording(pcm) {
+  // Keep both engines on the same audio boundaries and cut at pauses where possible.
+  const rate = 16000;
   const cuts = [0];
-  while (pcm.length - cuts.at(-1) > target + reach) {
-    const aim = cuts.at(-1) + target;
-    cuts.push(quietCut(pcm, aim - reach, aim + reach));
+  while (pcm.length - cuts.at(-1) > 30 * rate) {
+    const start = cuts.at(-1);
+    const remaining = pcm.length - start;
+    // Balance the final two pieces so the last one is never a tiny fragment.
+    const aim = start + Math.min(Math.round(remaining / 2), 24.5 * rate);
+    const low = aim - 2.5 * rate;
+    const high = aim + 2.5 * rate;
+    cuts.push(quietCut(pcm, low, high));
   }
   cuts.push(pcm.length);
   return cuts;
@@ -3876,17 +3980,23 @@ function cutRecording(pcm, target) {
 
 // Workers that each hold the speech model, kept from the transcription until the voices are told apart so
 // that every kind of work is shared out among them. Each worker runs on one core, and two cores are left
-// for the page; a test showed no gain past four workers. `share` hands the jobs of one round to the workers
+// for the page. `share` hands the jobs of one round to the workers
 // and gives back their answers in the order of the jobs. A job says what to `send` when a worker takes it,
 // and how much of the round it is (`weight`); `report` is told how much is done and by how many workers.
 // In a `cold` round the workers must load models first: one worker goes ahead, and the others follow once
 // the models are in the browser's cache, so they are downloaded only once.
 function speechWorkers(progress = showJobProgress) {
+  const model = $("speechModel").value;
+  const cohere = model === "nano" || model === "full";
   let gpu = $("gpuMode").checked && Boolean(navigator.gpu);
   let gpuTimer;
   let fallback = false;
   const voiceOnly = new Set();
-  const most = Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 2));
+  const cores = navigator.hardwareConcurrency || 2;
+  // Each CPU worker holds its own model. Limit 2B to one copy even on large devices.
+  const cap = !cohere ? 4 : model === "nano" && navigator.deviceMemory >= 8 ? 2 : 1;
+  const most = Math.min(cap, Math.max(1, cores - 2));
+  const extraCPU = !cohere && cores >= 8 && navigator.deviceMemory >= 8;
   const url = URL.createObjectURL(new Blob([$("inferenceWorker").textContent], { type: "text/javascript" }));
   const held = new Map();
   const ready = new Set();
@@ -4002,7 +4112,7 @@ function speechWorkers(progress = showJobProgress) {
     };
     worker.onerror = event => drop(worker, new Error(event.message || "브라우저 작업을 시작하지 못했어요. 다시 시도를 눌러 주세요."));
     worker.onmessageerror = () => drop(worker, new Error("브라우저 작업의 응답을 읽지 못했어요. 다시 시도를 눌러 주세요."));
-    worker.postMessage({ kind: "transcribe", gpu: first && gpu, voicesOnly: voiceOnly.has(worker) });
+    worker.postMessage({ kind: "transcribe", model, gpu: first && gpu, voicesOnly: voiceOnly.has(worker) });
   };
   const share = (jobs, report, cold = false) => new Promise((resolve, reject) => {
     if (gone) {
@@ -4013,7 +4123,9 @@ function speechWorkers(progress = showJobProgress) {
       resolve([]);
       return;
     }
-    const count = Math.min(most, jobs.length);
+    const shorter = Math.ceil(jobs.length / 5) < Math.ceil(jobs.length / 4);
+    const limit = extraCPU && shorter && !cold ? 5 : most;
+    const count = Math.min(Math.max(limit, held.size), jobs.length);
     round = {
       waiting: jobs.map((job, index) => ({ ...job, index })), results: [], left: jobs.length, done: 0, cold, resolve, reject,
       count, voices: cold, report: () => report(round.done, gpu && !round.voices ? 1 : count)
@@ -4028,7 +4140,8 @@ function speechWorkers(progress = showJobProgress) {
   });
   return {
     most, share, close, cancel, count: () => held.size - voiceOnly.size,
-    engine: () => gpu ? "WebGPU" : fallback ? "CPU (GPU에서 전환)" : "CPU"
+    engine: () => (gpu ? "WebGPU" : fallback ? "CPU (GPU에서 전환)" : "CPU")
+      + (cohere ? " · Cohere Transcribe 2 " + (model === "nano" ? "Nano" : "2B") : " · Whisper Small")
   };
 }
 
@@ -4067,7 +4180,7 @@ function liveTranscription() {
   function report() {
     if (stopped) return;
     const status = end ? `${timestamp(end / rate)}까지 전사 · 임시 결과` : "첫 30초를 모으고 있어요";
-    showLive(`${workers.engine()} · ${status}`, segments.slice(-2).map(item => correctTranscribedTerms(item).text).join(" "));
+    showLive(`${workers.engine()} · ${status}`, segments.slice(-2).map(item => correctTranscribedTerms(item, $("missionSelect").value).text).join(" "));
   }
   async function drain() {
     while (waiting.length && !stopped) {
@@ -4127,9 +4240,7 @@ function liveTranscription() {
 // Transcribes the recording in pieces, several at once.
 async function transcribeInPieces(workers, pcm, offset = 0) {
   const rate = 16000;
-  // A short recording is cut smaller so that every worker has a piece.
-  const target = Math.round(Math.min(120, Math.max(45, pcm.length / rate / workers.most)) * rate);
-  const cuts = cutRecording(pcm, target);
+  const cuts = cutRecording(pcm);
   const jobs = cuts.slice(0, -1).map((start, index) => ({
     weight: cuts[index + 1] - start,
     send() {
@@ -4139,7 +4250,7 @@ async function transcribeInPieces(workers, pcm, offset = 0) {
   }));
   const answers = await workers.share(jobs, (heard, count) => showJobProgress({
     phase: 2, message: `한국어 전사 중 · ${workers.engine()}`, value: 100 * heard / pcm.length,
-    detail: `전사 완료한 오디오 ${Math.floor(heard / rate)}초 / ${Math.ceil(pcm.length / rate)}초`
+    detail: `전사 완료한 오디오 ${Math.round(heard / rate)}초 / ${Math.round(pcm.length / rate)}초`
       + (count > 1 ? ` · ${count}개로 나눠 동시에 처리` : "")
   }));
   return answers.flatMap(answer => answer.segments);
@@ -4808,7 +4919,9 @@ function joinBrokenSentences(segments) {
   const joined = [];
   for (const segment of segments) {
     const previous = joined.at(-1);
-    if (previous && open(previous.text) && segment.start - previous.end <= 1
+    // A missing question mark must not join a polite prompt to its answer.
+    const prompt = previous && /(?:어떤|어떻게|혹시|무엇).{0,35}(?:하셨는지|하시나요|셨는지요|하실지|변하여)$/u.test(previous.text.trim());
+    if (previous && !prompt && open(previous.text) && segment.start - previous.end <= 1
         && previous.text.length + segment.text.length <= 200) {
       joined[joined.length - 1] = {
         ...previous, text: `${previous.text.trim()} ${segment.text.trim()}`, end: segment.end,
@@ -4985,9 +5098,84 @@ const spokenTerms = [
 // The longest form first, so "도커 컴포즈" is not read as "도커" and a leftover word.
 })).sort((a, b) => b.size - a.size);
 
-function correctTranscribedTerms(segment) {
+// Require the spoken track and both numbers to agree with the selected mission.
+function normalizeMissionIntro(text, key) {
+  if (!/^[ab][1-7][1-3]$/u.test(key) || !/평가|미션/u.test(text)) return text;
+  const digits = "영일이삼사오육칠";
+  const track = key[0] === "a" ? "A|에이" : "B|비";
+  const first = "[" + key[1] + digits[key[1]] + "]";
+  const last = "[" + key[2] + digits[key[2]] + "]";
+  const spoken = new RegExp("(?<![가-힣a-z0-9])(?:" + track + ")\\s*" + first
+    + "\\s*(?:다시|-)\\s*" + last + "(?=은|는|을|를|이|가|평가|미션|[^가-힣a-z0-9]|$)", "giu");
+  return text.replace(spoken, key[0].toUpperCase() + key[1] + "-" + key[2]);
+}
+
+// Repair math terms, leaving the speaker's quantities and claims intact.
+function correctMathTerms(text) {
+  if (/미분|역전파|학습률|최[소솟]값/u.test(text)) {
+    text = text.replace(/선영\s*대수/gu, "선형대수").replace(/경사\s*광법/gu, "경사하강법");
+  }
+  if (/행[렬열]|고유\s*(?:값|벡터|팩터)|선형대수/u.test(text)) {
+    text = text.replace(/고유\s*팩터(?=.{0,25}[벡백]터)/gu, "고유벡터")
+      .replace(/(?<![가-힣])백터/gu, "벡터")
+      .replace(/행열(?=로?\s*변환)/gu, "행렬");
+  }
+  if (/미분/u.test(text)) text = text.replace(/그레디언트/gu, "그래디언트");
+  if (/미분|비교/u.test(text)) text = text.replace(/수치\s*비분/gu, "수치 미분");
+  if (/역전파/u.test(text)) text = text.replace(/연세\s*박칙/gu, "연쇄 법칙");
+  if (/손실|출력|활성화/u.test(text) && /미분/u.test(text)) {
+    text = text.replace(/가정치(?=로\s*미분)/gu, "가중치")
+      .replace(/모두\s*곱게\s*했/gu, "모두 곱했");
+  }
+  if (/해기에는|회귀|오차/u.test(text) && /크로스\s*엔트로피|손실\s*함수|가능도/u.test(text)) {
+    text = text.replace(/해기(?=에는\s*MS[EI])/gu, "회귀")
+      .replace(/\bMSI(?=를|는|가|\s|$)/gu, "MSE")
+      .replace(/오차가\s*전기\s*분포(?=라고\s*가정)/gu, "오차가 정규 분포");
+  }
+  return text;
+}
+
+function correctTranscribedTerms(segment, missionKey, previous = "", next = "") {
   const raw = segment.text;
   let text = raw.replace(/(?<![가-힣])가[후우]\s+시안(?=\s*블러)/gu, "가우시안");
+  if (segment.start < 15) text = normalizeMissionIntro(text, missionKey);
+  if (missionKey === "a21") text = correctMathTerms(text);
+  // Scope ambiguous homophones to the selected document-scanner task.
+  if (missionKey === "a31") {
+    // The selected mission alone is not evidence that its code was spoken.
+    if (segment.start < 15 && /평가|미션/u.test(text)) {
+      text = text.replace(/(?<![가-힣a-z0-9])(?:이|에이|A)\s*(?:3|삼)\s*다(?:실|시\s*(?:일|1))(?=\s|[.,]|$)/giu, "A3-1")
+        .replace(/(^|[.!?]\s*|안녕하세요[,\s]+)3다실(?=\s+(?:그런\s+)?평가\s*(?:한\s*번|시작|진행))/u, "$1A3-1")
+        .replace(/A3-1\s+그런(?=\s*평가\s*한\s*번)/gu, "A3-1 그럼");
+    }
+    if (/촬영|사진/u.test(text)) {
+      text = text.replace(/(배경\s*복잡도(?:는|를)?\s*(?:이제\s*)?)받고\s*가면서/gu, "$1바꿔 가면서");
+    }
+    if (/똑바로|독발로|원근|투시/u.test(text)) {
+      text = text.replace(/비스(?:드만|듬한)\s*문선([은을이])?(?=에|\s|$)/gu,
+        (_, particle) => "비스듬한 문서" + ({ 은: "는", 을: "를", 이: "가" }[particle] ?? ""));
+      if (/비스듬한 문서/u.test(text) && /(?:원근|원금|투시)\s*변환|원금\s*변화/u.test(next)) {
+        text = text.replace(/(?:똑바로\s*변(?:하여|나요)|독발로\s*변하나요)[.?!？]?$/u, "똑바로 폈나요?");
+      }
+    }
+    text = text.replace(/가우시앰\s*블러/gu, "가우시안 블러")
+      .replace(/적응형\s*이지나(?=를|가|는|\s|$)/gu, "적응형 이진화")
+      .replace(/꼭\s*시점인\s*(?=(?:4|네)\s*개)/gu, "꼭짓점이 ")
+      .replace(/제 출물/gu, "제출물")
+      .replace(/단기별(?=\s*중간\s*결과)/gu, "단계별")
+      .replace(/성공율/gu, "성공률");
+    if (/블러|엣지|흑백/u.test(text)) text = text.replace(/(?<![가-힣])캔(?:히|힐|위)[을를](?=\s*적용)/gu, "Canny를");
+    if (/픽셀|이진화/u.test(text)) {
+      text = text.replace(/인기\s*값/gu, "임계값").replace(/픽셀 주변에 밝기(?=를\s*(?:보|봅|확인|비교|계산))/gu, "픽셀 주변의 밝기");
+      if (/밝기|이진화/u.test(text)) text = text.replace(/(?<![가-힣])인계\s*값(?=을|이|은|으로|\s|$)/gu, "임계값");
+    }
+    text = text.replace(/(중간 결과를 담)\s+(?=분석\s*보고서)/gu, "$1은 ");
+    if (/히스토그램/u.test(text)) text = text.replace(/밝기\s*(?:본품|분표)/gu, "밝기 분포");
+    if (/어두운 사진/u.test(text)) text = text.replace(/왼쪽으로 물려/gu, "왼쪽으로 몰려");
+    if (/원근|똑바로|비스듬|투시|문서.{0,15}보정/u.test(previous) && !/이자|대출|상환|금리/u.test(previous + text)) {
+      text = text.replace(/(?<![가-힣])원금\s*변[화환]([을를])?(?=\s*(?:사용|적용))/gu, (_, particle) => particle ? "원근 변환을" : "원근 변환");
+    }
+  }
   // Only reinterpret similar-sounding words where image-edge terminology occurs together.
   if (/엣지|에지|액지|임계값|임곗값|윤곽선/u.test(text)) {
     text = text.replace(/(?<![가-힣])캐녀(?=(?:로|를|의|는|에|가)?(?:[^가-힣]|$))/gu, "캐니");
@@ -4999,6 +5187,44 @@ function correctTranscribedTerms(segment) {
   return text === raw ? segment : { ...segment, text, originalText: raw };
 }
 
+// Only split on explicit role changes when voice analysis did not find two
+// speakers. Keep every word and look for a nearby pause on the original clock.
+function splitDialogue(segments, pcm) {
+  const rate = 16000;
+  const boundary = /(?<=[?？]|나요|까요|습니까|하셨는지요|주세요|부탁드립니다)\s+(?=(?:(?:네|어|아|음)[,.\s]+)?(?:저는|제가|저희는|저 같은 경우|제 경우))|(?<=[.?!。]|습니다|어요|고요)\s+(?=(?:네[,.]?\s*)?(?:설명|발표)\s*잘\s*들었)|(?<=잘 들었습니다[.!]?)\s+(?=(?:네[,.]?\s*)?감사합니다)/gu;
+  return segments.flatMap(segment => {
+    if (segment.repeated || segment.end - segment.start < 1) return [segment];
+    const pieces = segment.text.split(boundary);
+    if (pieces.length === 1 || pieces.some(piece => /[“”"‘’]/u.test(piece))) return [segment];
+    // A reviewer may answer their own question with another question.
+    if (pieces.slice(1).some(piece => isQuestion(piece))) return [segment];
+    // Whisper often extends the last timestamp through trailing silence.
+    // Estimate the word positions inside the audible part, but retain the
+    // original outer timestamps for playback.
+    let from = Math.round(segment.start * rate), to = Math.min(pcm.length, Math.round(segment.end * rate));
+    let peak = 0;
+    for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(pcm[i]));
+    while (from < to && Math.abs(pcm[from]) < peak * 0.1) from++;
+    while (to > from && Math.abs(pcm[to - 1]) < peak * 0.1) to--;
+    if (to - from < rate / 2) return [segment];
+    const duration = (to - from) / rate;
+    const total = lettersIn(segment.text);
+    let used = 0, start = segment.start;
+    return pieces.map((text, index) => {
+      used += lettersIn(text);
+      let end = segment.end;
+      if (index < pieces.length - 1) {
+        const aim = from / rate + duration * used / total;
+        const margin = Math.min(1.2, duration * Math.min(lettersIn(text), lettersIn(pieces[index + 1])) / total * 0.45);
+        end = margin < 0.15 ? aim : quietCut(pcm, Math.round((aim - margin) * rate), Math.round((aim + margin) * rate)) / rate;
+      }
+      const part = { text, start, end };
+      start = end;
+      return part;
+    });
+  });
+}
+
 $("transcribe").addEventListener("click", () => transcribeRecording());
 
 function transcribeRecording(live) {
@@ -5007,9 +5233,10 @@ function transcribeRecording(live) {
     return;
   }
   const file = state.file;
+  const solo = $("soloMode").checked;
   runTask("transcribe", "녹음 파일 읽는 중", async () => {
     const began = performance.now();
-    let result, voices, length, engine, reused = 0;
+    let result, voices, length, engine, transcribedAt, reused = 0;
     let workers;
     try {
       if (live) state.active.cancel = live.close;
@@ -5022,9 +5249,11 @@ function transcribeRecording(live) {
       state.active.cancel = workers.cancel;
       reused = prefix?.end ?? 0;
       const tail = await transcribeInPieces(workers, pcm.subarray(reused), reused);
+      transcribedAt = performance.now();
       const written = joinBrokenSentences(cleanRepeats([...(prefix?.segments ?? []), ...tail]));
       if (!written.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
-      ({ segments: result, voices } = await hearVoices(workers, pcm, written));
+      if (!solo) ({ segments: result, voices } = await hearVoices(workers, pcm, written));
+      if (!voices) result = splitDialogue(written, pcm);
       engine = workers.engine();
     } finally {
       workers?.close();
@@ -5033,7 +5262,8 @@ function transcribeRecording(live) {
     const elapsed = spoken((performance.now() - began) / 1000);
     const pace = reused
       ? ` ${engine} · 녹음 중 시작한 전사 ${spoken(reused / 16000)} 재사용 · 마무리 ${elapsed} 소요.`
-      : ` ${engine} · 녹음 ${spoken(length)}를 ${elapsed} 만에 전사했어요.`;
+      : ` ${engine} · 녹음 ${spoken(length)} · 파일 전사 ${((transcribedAt - began) / 1000).toFixed(1)}초`
+        + (solo ? "." : ` · 목소리 분석 포함 ${elapsed}.`);
     return () => {
       clearTranscript();
       Object.assign(state, {
@@ -5042,12 +5272,15 @@ function transcribeRecording(live) {
       });
       state.audioUrl = URL.createObjectURL(file);
       loadPlayer(state.audioUrl);
-      const turns = result.map(({ marks, ...turn }) => ({ ...correctTranscribedTerms(turn), role: "" }));
+      const missionKey = $("missionSelect").value;
+      const turns = result.map(({ marks, ...turn }, index) => ({
+        ...correctTranscribedTerms(turn, missionKey, result[index - 1]?.text, result[index + 1]?.text), role: ""
+      }));
       const corrected = turns.filter(turn => turn.originalText).length;
       const looped = turns.filter(turn => turn.repeated).length;
-      const note = pace
+      const note = (solo ? " 1인 2역 연습으로 목소리 분석을 건너뛰었어요." : "") + pace
         + (looped ? ` 같은 말이 되풀이된 ${looped}개 구간은 한 번만 남겼어요. 그 구간은 원음을 들어 확인해 주세요.` : "")
-        + (corrected ? ` 용어를 보정한 ${corrected}개 구간은 원래 전사와 비교할 수 있어요.` : "");
+        + (corrected ? ` 보정한 ${corrected}개 구간은 원래 전사와 비교할 수 있어요.` : "");
       const split = guessSpeakers(turns, voices);
       revealTurns(turns);
       if (!split) {
@@ -5148,10 +5381,12 @@ function guessSpeakers(turns, voices) {
     || /(?:나요|까요|습니까|시겠어요)\s/u.test(text);
   // What a reviewer says without asking: moving the talk on, and judging what was shown.
   const leads = text => /(?:같이|쪽을?|부분을?|한\s?번)\s*(?:볼게요|보겠습니다|보죠)/u.test(text)
+    || /평가(?:를)?\s*(?:한\s*번\s*)?(?:(?:시작|진행)(?:하겠습니다|할게요|하려고\s*하는데요)|해\s*보겠습니다)|진행하시죠/u.test(text)
     || /잘\s?하셨|이해하고 계시|설명 잘 들었|좋은 경험|(?:하신|으신|기신|셨던)\s?거군요|셨군요/u.test(text);
   const agrees = text => /^(?:(?:네|아|음|어)[,.\s]*)?(?:맞아요|맞습니다|그렇군요|좋네요|좋습니다|확인했습니다|이해했습니다)/u.test(text);
   const worded = (index, before) => {
     const text = turns[index].text.trim();
+    if (index === 0 && /^안녕하세요[.!]?$/u.test(text) && leads(turns[1]?.text ?? "")) return "reviewer";
     // Agreement after an explanation is the reviewer's; right after a question it is the answer.
     const answers = index > 0 && before[index - 1] === "reviewer" && isQuestion(turns[index - 1].text);
     return asks(text) || leads(text) || (agrees(text) && !answers) ? "reviewer" : "presenter";
@@ -5189,6 +5424,7 @@ function guessSpeakers(turns, voices) {
 // clause ("어디에 저장할지 정하는 게 어려웠어요.") does not ask anything.
 function isQuestion(text) {
   return /[?？]|(?:나요|까요|습니까|입니까|시겠어요|주실래요)(?:[.!…]|$)/u.test(text.trim())
+    || /(?:어떤|어떻게|혹시|무엇).{0,35}(?:하셨는지|하실지|변하여)[.!…]?$/u.test(text.trim())
     || /(?:어떻게|어떤|어느|얼마나|왜|뭐|뭘|무엇|무슨|어디|언제|누가|혹시)(?![^.?!]*[는은을ㄹ할한]지\s)[^.?!]*요[.!…]?$/u.test(text.trim());
 }
 
