@@ -1,4 +1,4 @@
-// Runs in pages that may be the Mariner Hub web app and hands them recordings made in the extension.
+// Runs in pages that may be the MariNote web app and hands them recordings made in the extension.
 (() => {
   if (document.querySelector('meta[name="mariner-hub-app"]')?.content !== "peer-review") return;
 

@@ -271,7 +271,7 @@ async function deliver() {
   show("sending", "웹 앱으로 보내고 있어요…", "웹 앱에서 확인 창이 뜨면 선택해 주세요.");
   const tab = session.tab ?? await findApp();
   const result = tab ? await send(tab, session.file) : {
-    ok: false, reason: "열려 있는 Mariner Hub 웹 앱을 찾지 못했어요. 웹 앱을 연 뒤 다시 보내 주세요."
+    ok: false, reason: "열려 있는 MariNote 웹 앱을 찾지 못했어요. 웹 앱을 연 뒤 다시 보내 주세요."
   };
   session.port?.disconnect();
   session.tab = null;

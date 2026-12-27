@@ -7,7 +7,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; style-src 'unsafe-inline'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src blob: https://cdn.jsdelivr.net; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0b304b">
 <meta name="mariner-hub-app" content="peer-review">
-<title>동료평가 리뷰 초안</title>
+<title>MariNote (마리노트) · 동료평가 리뷰 초안</title>
+<meta name="application-name" content="MariNote">
+<meta name="description" content="마리노트는 동료평가 대화를 이 브라우저에서 전사하고, 실제 발언을 바탕으로 두 사람의 리뷰 초안을 만듭니다.">
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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">
 <style>
   :root {
@@ -33,7 +35,10 @@
   body { margin:0; min-height:100vh; background:linear-gradient(150deg, var(--paper) 8%, var(--secondary) 100%) fixed; color:var(--ink); line-height:1.55; }
   header { background:var(--job-surface); color:var(--surface); }
   .header-inner { max-width:1010px; margin:auto; padding:12px 28px; display:flex; justify-content:space-between; gap:12px; align-items:center; }
-  .brand { font-size:1rem; font-weight:700; display:flex; align-items:center; gap:10px; }
+  .brand { display:flex; align-items:center; gap:10px; white-space:nowrap; }
+  .brand-name { font-size:1.3rem; font-weight:750; line-height:1.15; letter-spacing:-.035em; }
+  .brand-name span { color:var(--job-accent); }
+  .brand-name small { display:block; margin-top:3px; color:var(--job-muted); font-size:.75rem; font-weight:500; letter-spacing:normal; }
   .captain-mark {
     position:relative; display:block; flex:none; width:46px; height:46px; border-radius:var(--radius-md);
     background:radial-gradient(ellipse at 36% 18%, var(--surface-tint), var(--mark) 74%, var(--job-accent));
@@ -465,7 +470,7 @@
     .stepper button { padding:6px 2px; font-size:var(--text-xs); }
     html { scroll-padding-top:92px; }
     .panel h2 { scroll-margin-top:92px; }
-    .header-inner { padding-inline:15px; }
+    .header-inner { padding-inline:15px; flex-wrap:wrap; }
     .panel { padding:18px; }
     .feedback-grid { grid-template-columns:1fr; }
     /* One scroll on a phone: the list joins the page, and the actions below it stay in reach. */
@@ -504,7 +509,7 @@
   <div class="header-inner">
     <div class="brand">
       <span class="captain-mark" aria-hidden="true"></span>
-      Mariner Hub
+      <span class="brand-name">Mari<span>Note</span><small>by Mariner Hub</small></span>
     </div>
     <span class="privacy">이 브라우저에서 처리</span>
   </div>

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>한국어 전사 성능 비교 | Mariner Hub</title>
+<title>한국어 전사 성능 비교 | MariNote</title>
 <style>
 :root{--ink:#122f47;--muted:#526b7b;--line:#d9e4e9;--teal:#006e61;--paper:#f3f7f8}
 *{box-sizing:border-box}body{background:var(--paper);color:var(--ink);margin:0;font:15px/1.65 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
@@ -36,7 +36,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
 </head><body><main>
 <header>
 <svg viewBox="0 0 500 210" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#68dacc" stroke-width="1.4"><path d="M0 190 C160 182 157 20 289 95 S403 48 520 64"/><path d="M0 194 C160 178 157 28 289 101 S403 41 520 70"/><path d="M0 198 C160 174 157 36 289 107 S403 34 520 76"/><path d="M0 202 C160 170 157 44 289 113 S403 27 520 82"/><path d="M0 206 C160 166 157 52 289 119 S403 20 520 88"/><path d="M0 210 C160 162 157 60 289 125 S403 13 520 94"/><path d="M0 214 C160 158 157 68 289 131 S403 6 520 100"/><path d="M0 218 C160 154 157 76 289 137 S403 -1 520 106"/><path d="M0 222 C160 150 157 84 289 143 S403 -8 520 112"/><path d="M0 226 C160 146 157 92 289 149 S403 -15 520 118"/><path d="M0 230 C160 142 157 100 289 155 S403 -22 520 124"/><path d="M0 234 C160 138 157 108 289 161 S403 -29 520 130"/><path d="M0 238 C160 134 157 116 289 167 S403 -36 520 136"/><path d="M0 242 C160 130 157 124 289 173 S403 -43 520 142"/><path d="M0 246 C160 126 157 132 289 179 S403 -50 520 148"/></g></svg>
-<div class="brand">MARINER HUB　 /　 LOCAL ASR</div>
+<div class="brand">MariNote　 /　 LOCAL ASR</div>
 <h1>한국어 전사 성능 비교</h1>
 <p>같은 두 녹음을 Chrome에서 전사했습니다. WebGPU에서는 Nano가 가장 빨랐고, 오류율은 2B가 가장 낮았습니다. CPU에서는 Whisper Small이 가장 빨랐습니다.</p>
 </header>
@@ -145,7 +145,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
 <li>WebGPU 워커는 1개입니다. CPU는 같은 앱의 병렬 처리 정책에 따라 Whisper 최대 5개, Nano 최대 2개, 2B 1개로 실행했습니다. Cohere Transcribe 2와 Nano는 Q4, Whisper Small은 WebGPU FP32와 CPU Q8입니다. 총 기준문 길이는 1,598자입니다.</li>
 </ul></details>
 </aside>
-<footer>Mariner Hub · 2026. 12. 27.　 /　 집계값만 포함한 오프라인 보고서</footer>
+<footer>MariNote by Mariner Hub · 2026. 12. 27.　 /　 집계값만 포함한 오프라인 보고서</footer>
 </main>
 <script>
 const buttons = document.querySelectorAll('[data-filter]');
