@@ -11,9 +11,9 @@ const html = source("../peer-review/index.html");
 const functions = html.slice(html.indexOf("function quietCut("), html.indexOf("function cutWords("));
 const rate = 16000;
 
-function app({ failGpu = false, gpu = true, cores = 6, memory, model = "nano" } = {}) {
+function app({ failGpu = false, gpu = true, cores = 6, memory, model = "auto" } = {}) {
   const calls = [];
-  const controls = { gpuMode: { checked: gpu }, speechModel: { value: model } };
+  const controls = { speechModel: { value: model } };
   class Worker {
     postMessage(message, transfer) {
       const data = structuredClone(message, { transfer });
@@ -21,8 +21,9 @@ function app({ failGpu = false, gpu = true, cores = 6, memory, model = "nano" } 
       const reply = value => queueMicrotask(() => this.onmessage({ data: value }));
       if (data.kind === "transcribe") {
         this.gpu = data.gpu;
+        if (data.gpu && failGpu === "load") return reply({ type: "error", message: "GPU unavailable" });
         reply({ type: "ready", gpu: this.gpu });
-      } else if (this.gpu && failGpu && data.kind === "piece") {
+      } else if (this.gpu && data.kind === "piece" && (failGpu === true || (failGpu === "second" && data.index === 1))) {
         reply({ type: "error", message: "device lost" });
       } else if (data.kind === "voices") {
         reply({ type: "warm" });
@@ -34,12 +35,12 @@ function app({ failGpu = false, gpu = true, cores = 6, memory, model = "nano" } 
     terminate() {}
   }
   const env = {
-    Worker, Blob, URL, DOMException, setTimeout, clearTimeout, state: {},
-    navigator: { hardwareConcurrency: cores, deviceMemory: memory, gpu: {} },
+    Worker, Blob, URL, DOMException, setTimeout, clearTimeout, state: {}, speechGPU: undefined,
+    navigator: { hardwareConcurrency: cores, deviceMemory: memory, gpu: gpu ? {} : undefined },
     $: id => controls[id] ??= {}, timestamp: String, correctTranscribedTerms: item => item, showJobProgress() {}
   };
   vm.runInNewContext(functions, env);
-  return { ...env, calls, controls };
+  return Object.assign(env, { calls, controls });
 }
 
 test("마이크 일시정지 동안은 표본을 담지 않고 재개할 때 한 블록을 이어 만든다", () => {
@@ -83,6 +84,7 @@ test("녹음 중 결과와 원본의 끝부분은 중복이나 빈틈 없이 연
   }
   assert.equal(offset, pcm.length);
   assert.equal(calls.filter(job => job.kind === "transcribe").length, 1);
+  assert.equal(calls.find(job => job.kind === "transcribe").model, "nano");
   session.close();
 });
 
@@ -96,7 +98,8 @@ test("WebGPU 오류 때 전송한 버퍼를 원본에서 다시 만들어 CPU로
   assert.equal(pieces.length, 2);
   assert.deepEqual(pieces[0].audio, pieces[1].audio);
   assert.equal(result.segments.length, 1);
-  assert.match(result.workers.engine(), /^CPU/);
+  assert.match(result.workers.engine(), /^CPU .*Whisper Small/);
+  assert.deepEqual(calls.filter(c => c.kind === "transcribe").map(c => c.model), ["nano", "whisper"]);
   live.close();
 });
 
@@ -140,7 +143,8 @@ test("짧은 녹음에서는 모델만 준비하고 남은 원본 전체를 한 
   assert.equal(end, 0);
   await transcribeInPieces(workers, pcm, end);
   assert.equal(calls.filter(item => item.kind === "piece").length, 1);
-  assert.equal(workers.engine(), "CPU · Cohere Transcribe 2 Nano");
+  assert.equal(workers.engine(), "CPU · Whisper Small");
+  assert.equal(calls.find(c => c.kind === "transcribe").model, "whisper");
   session.close();
 });
 
@@ -369,7 +373,8 @@ function speechAdapter() {
 }
 
 test("Cohere는 한국어 원문과 단어 시각을 요청하고 파일 기준 문장 시각을 복원한다", async () => {
-  assert.match(html, /<option value="nano" selected>Cohere Transcribe 2 Nano/);
+  assert.match(html, /<option value="auto" selected>자동 선택/);
+  assert.doesNotMatch(html, /id="(?:gpuMode|soloMode)"/);
   const { transcribePiece } = speechAdapter();
   const audio = new Float32Array(6 * rate);
   const model = async (pcm, options) => {
@@ -419,4 +424,44 @@ test("단어 시각으로 분리된 첫 인사와 평가 시작은 같은 역할
   const turns = ["안녕하세요.", "평가 시작하려고 하는데요.", "어떤 작업을 했나요?", "사진을 찍었어요."].map(text => ({text}));
   dialogue().guessSpeakers(turns);
   assert.deepEqual(turns.map(t => t.role), ["reviewer", "reviewer", "reviewer", "presenter"]);
+});
+
+test("자동 선택은 GPU 준비에 실패하면 Whisper CPU로 모든 구간을 처리한다", async () => {
+  const { speechWorkers, controls, calls } = app({failGpu: "load", cores: 10, memory: 16});
+  const pool = speechWorkers();
+  const result = await pool.share(Array.from({length: 5}, (_, offset) => ({
+    weight: 1, send: () => [{kind: "piece", offset, audio: new Float32Array(rate)}, []]
+  })), () => {});
+  const setup = calls.filter(c => c.kind === "transcribe");
+  assert.equal(setup[0].model, "nano");
+  assert.equal(setup.length, 6);
+  assert.ok(setup.slice(1).every(c => c.model === "whisper" && !c.gpu));
+  assert.equal(calls.filter(c => c.kind === "piece").length, 5);
+  assert.deepEqual(Array.from(result, r => r.segments[0].start), [0, 1, 2, 3, 4]);
+  assert.match(controls.speechHint.textContent, /Whisper Small · CPU .*250 MB/);
+  assert.equal(controls.speechModel.value, "auto");
+  pool.close();
+});
+
+test("GPU API가 있어도 사용 가능한 어댑터가 없으면 Nano를 요청하지 않는다", async () => {
+  const env = app();
+  env.speechGPU = false;
+  const pool = env.speechWorkers();
+  await pool.share([{weight: 0, send: () => [{kind: "prepare"}, []]}], () => {});
+  assert.equal(env.calls[0].model, "whisper");
+  assert.equal(env.calls[0].gpu, false);
+  assert.match(pool.engine(), /CPU · Whisper Small/);
+  pool.close();
+});
+
+test("자동 선택은 GPU가 중간에 멈춰도 완료한 구간을 보존하고 실패한 구간부터 다시 듣는다", async () => {
+  const { speechWorkers, calls } = app({failGpu: "second"});
+  const pool = speechWorkers();
+  const results = await pool.share([0, 20, 40].map(offset => ({
+    weight: 1, send: () => [{kind: "piece", offset, audio: new Float32Array(rate).fill(offset)}, []]
+  })), () => {});
+  assert.deepEqual(calls.filter(c => c.kind === "piece").map(c => c.offset), [0, 20, 20, 40]);
+  assert.deepEqual(Array.from(results, r => r.segments[0].start), [0, 20, 40]);
+  assert.match(pool.engine(), /CPU .*Whisper Small/);
+  pool.close();
 });

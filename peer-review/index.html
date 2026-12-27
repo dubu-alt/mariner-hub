@@ -603,18 +603,14 @@
     <div class="controls">
       <label for="speechModel">전사 모델</label>
       <select id="speechModel" aria-describedby="speechHint" style="max-width:100%">
-        <option value="nano" selected>Cohere Transcribe 2 Nano</option>
+        <option value="auto" selected>자동 선택 (권장)</option>
+        <option value="nano">Cohere Transcribe 2 Nano</option>
         <option value="full">Cohere Transcribe 2 (2B)</option>
         <option value="whisper">Whisper Small</option>
       </select>
-    </div>
-    <div class="controls">
       <label class="check"><input id="liveMode" type="checkbox" checked>녹음하면서 전사</label>
-      <label class="check"><input id="gpuMode" type="checkbox" checked>WebGPU 우선 사용</label>
-      <label class="check"><input id="soloMode" type="checkbox" aria-describedby="soloHint">1인 2역 연습</label>
     </div>
-    <small id="soloHint">혼자 두 역할을 읽었다면 ‘1인 2역 연습’을 켜세요. 목소리 분석을 건너뛰고 질문과 답변으로 역할을 추정해요.</small>
-    <small id="speechHint" aria-live="polite">처음에 약 547 MB를 내려받아요. GPU를 쓸 수 없으면 같은 모델을 CPU에서 실행해요.</small>
+    <small id="speechHint" aria-live="polite">전사에 사용할 장치를 확인하고 있어요.</small>
     <div id="recorder" class="controls">
       <button id="record" type="button" disabled>이 기기로 녹음 시작</button>
       <button id="recordPause" type="button" hidden>일시정지</button>
@@ -652,7 +648,7 @@
     <h2 id="speakerHeading" tabindex="-1">전사문과 화자 확인</h2>
     <p class="muted">시간 버튼으로 원음을 확인하고, 각 구간의 화자와 전사문을 고치세요. 두 사람이 한 구간에 있으면 전사문 속 경계에 커서를 놓고 나누세요.</p>
     <div id="guessedTurnsNote" class="notice" hidden>
-      <span>‘추정’이 붙은 역할을 확인해 주세요. 두 목소리가 구분되면 질문이 많은 쪽을 평가자로 봐요. 한 목소리이거나 1인 2역 연습을 선택하면 문장 단서로 나눠요. 자동으로 나눈 구간의 시각은 추정값이에요.</span>
+      <span>‘추정’이 붙은 역할을 확인해 주세요. 두 목소리가 구분되면 질문이 많은 쪽을 평가자로 봐요. 구분이 어려우면 질문과 답변의 표현으로 역할을 추정해요. 자동으로 나눈 구간의 시각은 추정값이에요.</span>
       <button id="confirmSpeakers" type="button">남은 추정 그대로 확정</button>
     </div>
     <audio id="player" controls preload="metadata" hidden></audio>
@@ -771,7 +767,7 @@
     <details class="update" name="updates" open>
       <summary><span>Cohere Transcribe 2로 한국어 전사</span><time datetime="2026-12-27">2026. 12. 27.</time></summary>
       <ul>
-        <li><span class="kind" data-kind="new">새 기능</span>녹음과 파일 전사에 Nano가 기본으로 적용돼요. 전사 전에 2B나 Whisper Small로 바꿀 수 있어요.</li>
+        <li><span class="kind" data-kind="new">새 기능</span>자동 선택은 WebGPU에서 Nano를, CPU에서 Whisper Small을 사용해요. 전사 전에 모델을 직접 선택할 수도 있어요.</li>
         <li><span class="kind" data-kind="better">개선</span>단어 시각과 말 사이의 쉼을 이용해 발언을 나눠요. 음성은 이 브라우저 안에서 처리해요.</li>
       </ul>
     </details>
@@ -783,9 +779,9 @@
       </ul>
     </details>
     <details class="update" name="updates">
-      <summary><span>1인 2역 연습</span><time datetime="2026-12-27">2026. 12. 27.</time></summary>
+      <summary><span>화자 추정</span><time datetime="2026-12-27">2026. 12. 27.</time></summary>
       <ul>
-        <li><span class="kind" data-kind="new">새 기능</span>혼자 녹음했다면 ‘1인 2역 연습’을 켜세요. 목소리 분석을 생략하고 질문과 답변으로 역할을 추정해요.</li>
+        <li><span class="kind" data-kind="better">개선</span>혼자 두 역할을 읽은 녹음도 별도 설정 없이 전사할 수 있어요.</li>
         <li><span class="kind" data-kind="better">개선</span>전사할 때 같은 부분을 겹쳐 처리하는 양을 줄였어요. A3-1에서는 문서 스캔 용어도 보정해요.</li>
       </ul>
     </details>
@@ -1225,12 +1221,19 @@ self.onmessage = async ({ data }) => {
       return;
     }
     status(data.cpuOnly ? 1 : 0, "브라우저 실행 환경 준비 중", { detail: data.cpuOnly ? "그래픽 처리에서 CPU 처리로 전환했어요." : undefined });
+    // Verify the adapter inside the worker before importing a runtime or fetching weights.
+    if (data.kind === "transcribe" && data.gpu) {
+      const adapter = await navigator.gpu?.requestAdapter();
+      if (!adapter || adapter.info?.isFallbackAdapter || adapter.isFallbackAdapter) {
+        self.postMessage({ type: "error", message: "WebGPU 어댑터를 사용할 수 없어요." });
+        return;
+      }
+    }
     cohere = data.kind === "transcribe" && ["nano", "full"].includes(data.model);
     if (!data.voicesOnly) library = await loadRuntime(cohere ? cohereRuntime : runtime);
     if (data.kind === "transcribe") {
       // FP16 produced broken timestamps and missing Korean speech on the reference recording.
-      const adapter = data.gpu ? await navigator.gpu?.requestAdapter().catch(() => null) : null;
-      const gpu = Boolean(adapter && !adapter.info?.isFallbackAdapter);
+      const gpu = data.gpu;
       if (!data.voicesOnly && cohere) {
         const [id, revision, label] = data.model === "full"
           ? ["onnx-community/cohere-transcribe-2.0-ONNX", "03597dd031704c6ca168d70cfe7026176dd952b5", "2B"]
@@ -2581,7 +2584,7 @@ const reviewAuthor = () => authorInputs.find(input => input.checked).value;
 const placeAuthorMark = slideMark($("reviewAuthors").querySelector("div"));
 const hasDraft = () => authors.some(author => reviewDraft[author].original !== null);
 const staleDraft = () => authors.some(author => reviewDraft[author].stale);
-const controls = ["speechModel", "liveMode", "gpuMode", "soloMode", "file", "consent", "transcribe", "demo", "missionDemo", "analyze", "quickReview"];
+const controls = ["speechModel", "liveMode", "file", "consent", "transcribe", "demo", "missionDemo", "analyze", "quickReview"];
 
 const jobTypes = {
   transcribe: { title: "한국어 전사", trigger: "transcribe", phases: ["녹음 준비", "모델 준비", "한국어 전사"] },
@@ -2727,19 +2730,17 @@ $("toReview").addEventListener("click", () => visitStep(3));
 $("toFeedback").addEventListener("click", () => visitStep(4));
 for (const button of document.querySelectorAll(".to-speakers")) button.addEventListener("click", () => visitStep(2));
 
-function describeSpeechModel() {
-  const model = $("speechModel").value;
-  const gpu = $("gpuMode").checked && Boolean(navigator.gpu);
-  const size = model === "nano" ? "547 MB" : model === "full" ? "2.29 GB" : gpu ? "970 MB" : "250 MB";
-  const note = model === "full" ? "메모리가 부족하거나 전사가 느리면 Nano를 선택하세요."
-    : model === "nano" && !gpu ? "CPU에서 속도가 중요하면 Whisper Small도 비교해 보세요." : "";
-  $("speechHint").textContent = [
-    "처음에 약 " + size + "를 내려받아요.", note,
-    gpu ? "GPU를 쓸 수 없으면 같은 모델을 CPU에서 실행해요." : "CPU로 전사해요."
-  ].filter(Boolean).join(" ");
+let speechGPU;
+async function describeSpeechModel() {
+  const selected = $("speechModel").value;
+  $("speechHint").textContent = "전사에 사용할 장치를 확인하고 있어요.";
+  let adapter;
+  try { adapter = await navigator.gpu?.requestAdapter(); } catch { /* CPU only */ }
+  if (selected !== $("speechModel").value || $("speechModel").disabled) return;
+  speechGPU = Boolean(adapter && !adapter.info?.isFallbackAdapter && !adapter.isFallbackAdapter);
+  showSpeechChoice(selected, speechGPU);
 }
 $("speechModel").addEventListener("change", describeSpeechModel);
-$("gpuMode").addEventListener("change", describeSpeechModel);
 describeSpeechModel();
 
 function updateControls() {
@@ -3978,6 +3979,21 @@ function cutRecording(pcm) {
   return cuts;
 }
 
+function speechChoice(selected, gpu) {
+  const model = selected === "auto" ? (gpu ? "nano" : "whisper") : selected;
+  const name = model === "nano" ? "Cohere Transcribe 2 Nano" : model === "full" ? "Cohere Transcribe 2 2B" : "Whisper Small";
+  const size = model === "nano" ? "547 MB" : model === "full" ? "2.29 GB" : gpu ? "970 MB" : "250 MB";
+  return { model, name, size };
+}
+
+function showSpeechChoice(selected, gpu, fallback = false) {
+  const { name, size } = speechChoice(selected, gpu);
+  const device = gpu ? "WebGPU" : "CPU";
+  const reason = fallback ? "WebGPU를 사용할 수 없어 CPU로 전환했어요. " : "";
+  const note = selected === "full" && !gpu ? " CPU에서 2B는 녹음 길이보다 오래 걸릴 수 있어요." : "";
+  $("speechHint").textContent = reason + name + " · " + device + " · 첫 다운로드 약 " + size + note;
+}
+
 // Workers that each hold the speech model, kept from the transcription until the voices are told apart so
 // that every kind of work is shared out among them. Each worker runs on one core, and two cores are left
 // for the page. `share` hands the jobs of one round to the workers
@@ -3986,17 +4002,18 @@ function cutRecording(pcm) {
 // In a `cold` round the workers must load models first: one worker goes ahead, and the others follow once
 // the models are in the browser's cache, so they are downloaded only once.
 function speechWorkers(progress = showJobProgress) {
-  const model = $("speechModel").value;
-  const cohere = model === "nano" || model === "full";
-  let gpu = $("gpuMode").checked && Boolean(navigator.gpu);
+  // Keep the preference for this entire recording, including live and retry jobs.
+  const selected = $("speechModel").value;
+  let gpu = speechGPU ?? Boolean(navigator.gpu);
+  const cpuModel = speechChoice(selected, false).model;
   let gpuTimer;
   let fallback = false;
   const voiceOnly = new Set();
   const cores = navigator.hardwareConcurrency || 2;
   // Each CPU worker holds its own model. Limit 2B to one copy even on large devices.
-  const cap = !cohere ? 4 : model === "nano" && navigator.deviceMemory >= 8 ? 2 : 1;
+  const cap = cpuModel === "whisper" ? 4 : cpuModel === "nano" && navigator.deviceMemory >= 8 ? 2 : 1;
   const most = Math.min(cap, Math.max(1, cores - 2));
-  const extraCPU = !cohere && cores >= 8 && navigator.deviceMemory >= 8;
+  const extraCPU = cpuModel === "whisper" && cores >= 8 && navigator.deviceMemory >= 8;
   const url = URL.createObjectURL(new Blob([$("inferenceWorker").textContent], { type: "text/javascript" }));
   const held = new Map();
   const ready = new Set();
@@ -4038,7 +4055,7 @@ function speechWorkers(progress = showJobProgress) {
   const drop = (worker, error) => {
     if (gone || !held.has(worker)) return;
     const job = held.get(worker);
-    const retryCpu = gpu && !voiceOnly.has(worker);
+    const retryCpu = gpu && !voiceOnly.has(worker) && !round?.voices;
     voiceOnly.delete(worker);
     held.delete(worker);
     ready.delete(worker);
@@ -4049,7 +4066,8 @@ function speechWorkers(progress = showJobProgress) {
       gpu = false;
       fallback = true;
       if (job) round.waiting.unshift(job);
-      progress({ phase: 1, message: "WebGPU를 사용할 수 없어 CPU로 전환 중" });
+      showSpeechChoice(selected, gpu, fallback);
+      progress({ phase: 1, message: speechChoice(selected, gpu).name + " · CPU로 전환 중" });
       start(true);
       return;
     }
@@ -4084,6 +4102,7 @@ function speechWorkers(progress = showJobProgress) {
         ready.add(worker);
         if (first) {
           gpu = data.gpu;
+          showSpeechChoice(selected, gpu, fallback);
           round?.report();
           expand();
         }
@@ -4112,6 +4131,7 @@ function speechWorkers(progress = showJobProgress) {
     };
     worker.onerror = event => drop(worker, new Error(event.message || "브라우저 작업을 시작하지 못했어요. 다시 시도를 눌러 주세요."));
     worker.onmessageerror = () => drop(worker, new Error("브라우저 작업의 응답을 읽지 못했어요. 다시 시도를 눌러 주세요."));
+    const { model } = speechChoice(selected, gpu);
     worker.postMessage({ kind: "transcribe", model, gpu: first && gpu, voicesOnly: voiceOnly.has(worker) });
   };
   const share = (jobs, report, cold = false) => new Promise((resolve, reject) => {
@@ -4141,7 +4161,7 @@ function speechWorkers(progress = showJobProgress) {
   return {
     most, share, close, cancel, count: () => held.size - voiceOnly.size,
     engine: () => (gpu ? "WebGPU" : fallback ? "CPU (GPU에서 전환)" : "CPU")
-      + (cohere ? " · Cohere Transcribe 2 " + (model === "nano" ? "Nano" : "2B") : " · Whisper Small")
+      + " · " + speechChoice(selected, gpu).name
   };
 }
 
@@ -5233,7 +5253,6 @@ function transcribeRecording(live) {
     return;
   }
   const file = state.file;
-  const solo = $("soloMode").checked;
   runTask("transcribe", "녹음 파일 읽는 중", async () => {
     const began = performance.now();
     let result, voices, length, engine, transcribedAt, reused = 0;
@@ -5252,8 +5271,9 @@ function transcribeRecording(live) {
       transcribedAt = performance.now();
       const written = joinBrokenSentences(cleanRepeats([...(prefix?.segments ?? []), ...tail]));
       if (!written.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
-      if (!solo) ({ segments: result, voices } = await hearVoices(workers, pcm, written));
-      if (!voices) result = splitDialogue(written, pcm);
+      const sorted = await hearVoices(workers, pcm, written);
+      voices = sorted.voices;
+      result = voices ? sorted.segments : splitDialogue(written, pcm);
       engine = workers.engine();
     } finally {
       workers?.close();
@@ -5263,7 +5283,7 @@ function transcribeRecording(live) {
     const pace = reused
       ? ` ${engine} · 녹음 중 시작한 전사 ${spoken(reused / 16000)} 재사용 · 마무리 ${elapsed} 소요.`
       : ` ${engine} · 녹음 ${spoken(length)} · 파일 전사 ${((transcribedAt - began) / 1000).toFixed(1)}초`
-        + (solo ? "." : ` · 목소리 분석 포함 ${elapsed}.`);
+        + ` · 목소리 분석 포함 ${elapsed}.`;
     return () => {
       clearTranscript();
       Object.assign(state, {
@@ -5278,7 +5298,7 @@ function transcribeRecording(live) {
       }));
       const corrected = turns.filter(turn => turn.originalText).length;
       const looped = turns.filter(turn => turn.repeated).length;
-      const note = (solo ? " 1인 2역 연습으로 목소리 분석을 건너뛰었어요." : "") + pace
+      const note = pace
         + (looped ? ` 같은 말이 되풀이된 ${looped}개 구간은 한 번만 남겼어요. 그 구간은 원음을 들어 확인해 주세요.` : "")
         + (corrected ? ` 보정한 ${corrected}개 구간은 원래 전사와 비교할 수 있어요.` : "");
       const split = guessSpeakers(turns, voices);
