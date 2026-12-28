@@ -465,3 +465,39 @@ test("자동 선택은 GPU가 중간에 멈춰도 완료한 구간을 보존하�
   assert.match(pool.engine(), /CPU .*Whisper Small/);
   pool.close();
 });
+
+test("녹음 중 전사와 마지막 구간은 같은 타이머를 쓰고 GPU 복구 횟수는 중복되지 않는다", async () => {
+  const env = app({ failGpu: true });
+  let time = 0;
+  const meter = env.speechMeter(() => time += 10);
+  const live = env.liveTranscription(meter);
+  for (let i = 0; i < 30; i++) live.push(new Float32Array(rate).fill(i));
+  await tick();
+  const pcm = new Float32Array(30 * rate);
+  const { workers, end } = await live.finish(pcm);
+  const before = meter.metrics.inferenceMs;
+  assert.equal(before, 20); // One failed GPU piece + one successful CPU retry.
+  time += 30000;
+  await env.transcribeInPieces(workers, pcm.subarray(end), end);
+  assert.equal(meter.metrics.inferenceMs, before + 10);
+  assert.equal(meter.metrics.readyMs, 20);
+  assert.equal(meter.metrics.gpuAttempt, true);
+  assert.equal(meter.metrics.fallback, true);
+  assert.equal(meter.metrics.fallbackPhase, "inference");
+  assert.equal(meter.metrics.model, "whisper");
+  assert.equal(meter.metrics.device, "CPU");
+  live.close();
+});
+
+test("전사 모델 준비 실패로 CPU로 전환하면 GPU에서 전사한 시간은 없다", async () => {
+  const env = app({ failGpu: "load" });
+  let time = 0;
+  const meter = env.speechMeter(() => time += 10);
+  const pool = env.speechWorkers(undefined, meter);
+  await env.transcribeInPieces(pool, new Float32Array(rate * 10));
+  pool.close();
+  assert.equal(meter.metrics.readyMs, 20);
+  assert.equal(meter.metrics.inferenceMs, 10);
+  assert.equal(meter.metrics.fallback, true);
+  assert.equal(meter.metrics.fallbackPhase, "prepare");
+});

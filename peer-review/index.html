@@ -501,6 +501,56 @@
     /* While the page scrolls down the button steps aside, so it does not sit on the text being read. */
     .memo-trigger[data-away]:not(:focus-visible) { transform:translateY(200px); opacity:0; pointer-events:none; }
   }
+  .header-tools { display:flex; align-items:center; gap:18px; }
+  #qualityOpen { display:inline-flex; align-items:center; gap:8px; background:transparent; border-color:var(--job-line); color:var(--job-ink); font-size:var(--text-sm); }
+  #qualityOpen:hover { background:var(--job-track); }
+  #qualityOpen svg { color:var(--job-accent); }
+  #qualityOpen:focus-visible { outline-color:var(--job-accent); }
+  #qualityDialog { width:min(920px, calc(100% - 20px)); max-height:92dvh; font-variant-numeric:tabular-nums; }
+  #qualityDialog .updates-head { border-bottom:1px solid var(--line); padding-block:12px; }
+  .quality-body { word-break:keep-all; overflow-wrap:anywhere; overflow:auto; overscroll-behavior:contain; padding:18px 20px 24px; font-size:var(--text-md); }
+  .quality-body p { color:var(--muted); line-height:1.6; overflow-wrap:anywhere; }
+  .quality-settings { padding:6px 16px 14px; background:var(--surface-tint); border:1px solid var(--line); border-radius:var(--radius-md); }
+  .quality-settings .check { font-weight:700; margin:0; font-size:1rem; }
+  #qualityStatus:not(:empty) { margin-top:6px; color:var(--primary); font-weight:600; }
+  .quality-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:16px 0; }
+  .quality-tools label { display:flex; align-items:center; gap:6px; }
+  #qualityExport { margin-inline-start:auto; }
+  #qualityClear { color:var(--error-border); }
+  .quality-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  .quality-card { padding:14px; border-radius:var(--radius-md); background:var(--surface-tint); border:1px solid var(--line); }
+  .quality-card strong { display:block; font-size:1.65rem; letter-spacing:-.025em; }
+  .quality-card:first-child { background:var(--job-surface); color:var(--job-ink); }
+  .quality-card:first-child small { color:var(--job-muted); }
+  .quality-card small,.quality-body th { color:var(--muted); }
+  .quality-cards + p { margin-top:8px; }
+  .quality-body h3 { margin:20px 0 8px; }
+  .quality-body table { width:100%; border-collapse:collapse; white-space:nowrap; font-size:var(--text-sm); }
+  .quality-body :is(td,th) { padding:10px 12px; text-align:right; border-bottom:1px solid var(--line); }
+  .quality-body th { background:var(--surface-tint); }
+  .quality-body :is(td,th):first-child { text-align:left; }
+  .quality-scroll { overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius-md); margin-bottom:8px; }
+  .quality-body tr:last-child td { border-bottom:0; }
+  .quality-sides { display:grid; grid-template-columns:1fr 1fr; gap:26px; }
+  .quality-bar { display:grid; grid-template-columns:1fr auto; gap:4px 8px; margin:12px 0; align-items:center; }
+  .quality-bar progress { grid-column:1/-1; width:100%; height:8px; accent-color:var(--accent); }
+  .quality-empty { padding:18px 12px 28px; text-align:center; }
+  #qualityRating { display:flex; align-items:center; gap:8px; margin-top:16px; flex-wrap:wrap; font-size:var(--text-md); }
+  @media(max-width:700px) {
+    .quality-body { padding:12px; }
+    .quality-tools>* { flex:1 1 auto; }
+    .quality-cards { grid-template-columns:1fr 1fr; gap:6px; }
+    .quality-card { padding:10px; }
+    .quality-sides { grid-template-columns:1fr; gap:0; }
+    .quality-tools label { flex-wrap:wrap; }
+    .quality-tools select { flex:1; }
+  }
+  @media(max-width:540px) {
+    .header-tools { flex-direction:column-reverse; gap:2px; align-items:flex-end; }
+    .header-tools .privacy { font-size:.75rem; }
+    #qualityOpen { padding:5px 8px; min-height:36px; }
+  }
+  #qualityOpen.collecting svg { color:#82f2bc; }
 </style>
 </head>
 <body>
@@ -511,14 +561,20 @@
       <span class="captain-mark" aria-hidden="true"></span>
       <span class="brand-name">Mari<span>Note</span><small>by Mariner Hub</small></span>
     </div>
-    <span class="privacy">이 브라우저에서 처리</span>
+    <div class="header-tools">
+      <span class="privacy">이 브라우저에서 처리</span>
+      <button type="button" id="qualityOpen" aria-haspopup="dialog">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M3 15V9 M9 15V3 M15 15V6"/></svg>
+        품질 대시보드
+      </button>
+    </div>
   </div>
 </header>
 <main id="main" tabindex="-1" data-view="1">
   <div class="intro">
     <button id="updatesOpen" class="update-pill" type="button" aria-haspopup="dialog">
       <span class="update-tag">새 소식</span>
-      <span>Cohere Transcribe 2로 전사해요</span>
+      <span>전사 속도와 수정률을 확인해요</span>
       <span class="update-more"><span>내역 보기 </span><i aria-hidden="true">→</i></span>
     </button>
     <h1>동료평가 리뷰 초안 쓰기</h1>
@@ -691,6 +747,9 @@
       <button id="toFeedback" type="button">개인 피드백 보기</button>
       <small id="copyStatus" role="status"></small>
     </div>
+    <label id="qualityRating" hidden>이번 리뷰 초안이 도움이 됐나요?
+      <select id="qualityVote"><option value="">선택 안 함</option><option value="yes">도움이 됐어요</option><option value="no">아쉬웠어요</option></select>
+    </label>
     <h3 id="reviewChecksHeading">붙여 넣기 전 점검</h3>
     <ul id="reviewChecks" class="review-checks" aria-labelledby="reviewChecksHeading"></ul>
     <details id="promptBox">
@@ -761,15 +820,41 @@
       <div id="conceptFlags"></div>
     </div>
   </section>
-  <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 삭제할 때까지 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
+  <footer>녹음 원음은 현재 탭에만 남아요. 평가 기록 저장을 켠 경우에만 전사문과 리뷰가 이 브라우저에 남아요. 메모는 삭제할 때까지, 품질 로그는 저장을 켜면 최대 30일간 이 브라우저에 남아요. 모델 다운로드에는 인터넷이 필요해요.</footer>
 </main>
-<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-27-4">
+<dialog class="updates" id="qualityDialog" aria-labelledby="qualityHeading">
+  <div class="updates-head">
+    <h2 id="qualityHeading">품질 대시보드</h2>
+    <button type="button" id="qualityClose" autofocus>닫기</button>
+  </div>
+  <div class="quality-body">
+    <div class="quality-settings">
+      <label class="check"><input type="checkbox" id="qualityToggle" aria-describedby="qualityPrivacy">이 브라우저에 품질 로그 저장</label>
+      <p id="qualityPrivacy">켠 뒤 시작한 전사부터 최근 30일간 최대 100건을 보관해요. 날짜, 미션 코드, 처리 시간과 수정 횟수 등을 기록해요. 녹음, 파일명, 대화 및 리뷰 내용은 기록하지 않으며 서버에 보내지 않아요.</p>
+      <p id="qualityStatus" role="status"></p>
+    </div>
+    <div class="quality-tools">
+      <label>기간 <select id="qualityRange"><option value="30">최근 30일</option><option value="7">최근 7일</option><option value="1">오늘</option></select></label>
+      <label>방식 <select id="qualityMode"><option value="">전체</option><option value="file">일반 전사</option><option value="live">녹음 중 전사</option></select></label>
+      <button type="button" id="qualityExport">JSON 내보내기</button>
+      <button type="button" id="qualityClear">로그 전체 삭제</button>
+    </div>
+    <div id="qualityReport"></div>
+  </div>
+</dialog>
+<dialog id="updatesDialog" class="updates" aria-labelledby="updatesHeading" data-latest="2026-12-28-1">
   <div class="updates-head">
     <h2 id="updatesHeading">업데이트 내역</h2>
     <button id="updatesClose" type="button">닫기</button>
   </div>
   <div class="updates-list">
     <details class="update" name="updates" open>
+      <summary><span>내 브라우저의 품질 대시보드</span><time datetime="2026-12-28">2026. 12. 28.</time></summary>
+      <ul>
+        <li><span class="kind" data-kind="new">새 기능</span>화면 위에서 품질 로그 저장을 켜면 전사 시간과 편집한 구간 수를 확인할 수 있어요. 로그에는 대화 내용을 담지 않아요.</li>
+      </ul>
+    </details>
+    <details class="update" name="updates">
       <summary><span>Cohere Transcribe 2로 한국어 전사</span><time datetime="2026-12-27">2026. 12. 27.</time></summary>
       <ul>
         <li><span class="kind" data-kind="new">새 기능</span>자동 선택은 WebGPU에서 Nano를, CPU에서 Whisper Small을 사용해요. 전사 전에 모델을 직접 선택할 수도 있어요.</li>
@@ -956,10 +1041,17 @@ function status(phase, message, { value, detail, loaded, total } = {}) {
 async function loadPipeline(library, task, model, revision, dtype, device, name) {
   status(1, `${name} 모델 준비 중`, { detail: "처음 실행할 때 모델을 내려받아요." });
   let lastUpdate = 0;
+  const loading = new Set();
   return library.pipeline(task, model, {
     dtype, device, revision,
     progress_callback(event) {
       if (!/\.onnx(?:_data(?:_\d+)?)?$/u.test(event.file ?? "")) return;
+      if (task === "automatic-speech-recognition") {
+        const busy = loading.size > 0;
+        if (event.status === "download" || event.status === "progress") loading.add(event.file);
+        if (event.status === "done") loading.delete(event.file);
+        if (busy !== (loading.size > 0)) self.postMessage({ type: "modelFiles", loading: !busy });
+      }
       if (event.status === "progress") {
         const now = Date.now();
         if (now - lastUpdate < 220 && event.loaded < event.total) return;
@@ -2551,6 +2643,355 @@ const state = {
   recording: null, remote: null, recordedFile: null, recordedUrl: "", recordedSeconds: 0, recordError: "",
   sessionId: null, sessionTitle: "", sessionCreated: 0, feedbackArgs: null, restoring: false
 };
+// Local diagnostics are deliberately independent of saved evaluations.
+// Only these categorical fields and bounded numbers can reach storage or export.
+const qualityKey = "marinote-quality-v1";
+const qualityDays = 30, qualityLimit = 100;
+const qualityErrors = {
+  decode: "파일 읽기", network: "모델 다운로드", prepare: "모델 준비", inference: "전사 처리",
+  empty: "발화 미검출", voice: "화자 분석", review: "초안 생성", memory: "메모리 부족"
+};
+const modelNames = { nano: "Cohere Nano", full: "Cohere 2B", whisper: "Whisper Small", none: "실행 전" };
+function qualityDay(date = new Date()) {
+  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+}
+function qualityRow(data) {
+  const choice = (values, value, fallback) => values.includes(value) ? value : fallback;
+  const row = {
+    day: data.day,
+    version: /^\d{4}-\d{2}-\d{2}-\d{1,3}$/.test(data.version) ? data.version : "unknown",
+    mode: choice(["live"], data.mode, "file"),
+    mission: choice(Object.keys(missions).concat("custom"), data.mission, ""),
+    selected: choice(["nano","full","whisper"], data.selected, "auto"),
+    model: choice(Object.keys(modelNames), data.model, "none"),
+    device: choice(["WebGPU","CPU"], data.device, "none"),
+    status: choice(["success","cancel"], data.status, "failure"),
+    error: choice(Object.keys(qualityErrors), data.error, ""),
+    speakers: choice(["voices","words"], data.speakers, "none"),
+    fallbackPhase: choice(["prepare","inference","voice"], data.fallbackPhase, ""),
+    rating: choice(["yes","no"], data.rating, "")
+  };
+  for (const key of ["gpuAttempt","fallback","restarted","voiceError","draft","feedback","copied"]) {
+    row[key] = data[key] === true;
+  }
+  for (const key of ["audioMs","inferenceMs","readyMs","downloadMs","voiceMs","elapsedMs","reusedMs",
+    "turns","guessed","edited","roleEdited","corrected","repeated","draftEdited","splits"]) {
+    row[key] = Number.isFinite(data[key]) ? Math.round(Math.max(0, Math.min(data[key], 86400000))) : 0;
+  }
+  return row;
+}
+function qualityFailure(error, phase) {
+  const message = String(error?.message || "");
+  if (/out of memory|allocation failed|memory limit/i.test(message)) return "memory";
+  if (/fetch|download|network/i.test(message)) return "network";
+  return phase;
+}
+
+function setupQuality() {
+  const dialog = $("qualityDialog"), toggle = $("qualityToggle"), rating = $("qualityRating");
+  let current = null, unavailable = false;
+  const detach = () => {
+    current = null;
+    rating.hidden = true;
+    $("qualityVote").value = "";
+  };
+  function storageFailed() {
+    unavailable = true;
+    detach();
+    $("qualityStatus").textContent = "브라우저 저장소를 사용할 수 없어 기록을 중지했어요. 공간이나 사이트 권한을 확인해 주세요.";
+  }
+  function read() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(qualityKey) || "{}");
+      const today = qualityDay();
+      const rows = (Array.isArray(saved?.rows) ? saved.rows : [])
+        .filter(row => Number.isInteger(row?.day) && row.day <= today && today - row.day < qualityDays)
+        .slice(-qualityLimit).map(row => ({ ...qualityRow(row), id: row.id }));
+      const log = { epoch: typeof saved?.epoch === "string" ? saved.epoch : "", rows };
+      if (saved?.rows?.length > rows.length) write(log);
+      return log;
+    } catch {
+      storageFailed();
+      return { epoch: "", rows: [] };
+    }
+  }
+  function write(log) {
+    try {
+      localStorage.setItem(qualityKey, JSON.stringify(log));
+      return true;
+    } catch {
+      storageFailed();
+      toggle.disabled = true;
+      toggle.checked = false;
+      return false;
+    }
+  }
+  function sync() {
+    const log = read();
+    if (current && (current.epoch !== log.epoch || !log.rows.some(r => r.id === current.id))) detach();
+    toggle.checked = !!log.epoch && !unavailable;
+    toggle.disabled = unavailable;
+    $("qualityOpen").classList.toggle("collecting", toggle.checked);
+    $("qualityOpen").setAttribute("aria-label", "품질 대시보드 · 로그 저장 " + (toggle.checked ? "켜짐" : "꺼짐"));
+    if (dialog.open) {
+      const rows = filtered(log);
+      $("qualityExport").disabled = !rows.length;
+      $("qualityClear").disabled = !log.rows.length;
+      renderQuality(rows, toggle.checked, log.rows.length);
+    }
+  }
+  function filtered(log) {
+    const mode = $("qualityMode").value;
+    const cutoff = qualityDay() - Number($("qualityRange").value);
+    return log.rows.filter(row => row.day > cutoff && (!mode || row.mode === mode));
+  }
+  const randomId = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
+  toggle.addEventListener("change", () => {
+    const log = read();
+    if (!unavailable && write({ ...log, epoch: toggle.checked ? randomId() : "" })) {
+      $("qualityStatus").textContent = toggle.checked
+        ? "다음 전사부터 기록해요. 공동 기기에서는 사용 후 로그를 삭제하고 꺼 주세요."
+        : "기록을 중지했어요. 이전 로그는 전체 삭제로 지울 수 있어요.";
+    }
+    sync();
+  });
+  $("qualityClear").addEventListener("click", () => {
+    if (!window.confirm("기간과 방식에 관계없이 이 브라우저의 품질 로그를 모두 삭제할까요? 평가 기록과 메모는 유지돼요.")) return;
+    const log = read();
+    if (!unavailable && write({ epoch: log.epoch ? randomId() : "", rows: [] })) {
+      $("qualityStatus").textContent = "품질 로그를 모두 삭제했어요.";
+    }
+    sync();
+  });
+  $("qualityExport").addEventListener("click", () => {
+    const rows = filtered(read()).map(qualityRow);
+    if (!rows.length) return sync();
+    const payload = { schema: 1, records: rows.map(({day, ...rest}) => ({
+      date: new Date(day * 86400000).toISOString().slice(0,10), ...rest
+    })) };
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    link.download = "MariNote-quality.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    $("qualityStatus").textContent = "선택한 " + rows.length + "건을 JSON으로 내보냈어요.";
+  });
+  $("qualityOpen").addEventListener("click", () => {
+    if (!unavailable) $("qualityStatus").textContent = "";
+    dialog.showModal();
+    sync();
+    dialog.querySelector(".quality-body").scrollTop = 0;
+  });
+  $("qualityClose").addEventListener("click", () => dialog.close());
+  for (const id of ["qualityRange","qualityMode"]) $(id).addEventListener("change", sync);
+  window.addEventListener("storage", e => { if (!e.key || e.key === qualityKey) sync(); });
+  sync();
+
+  function meter() {
+    if (!toggle.checked || unavailable) return;
+    const { epoch } = read();
+    if (epoch && !unavailable) return { ...speechMeter(), epoch };
+  }
+  function begin(live) {
+    const timing = live ? live.meter : meter();
+    if (!timing) return;
+    return { timing, phase: "decode", began: performance.now(), mode: live ? "live" : "file",
+      mission: $("missionSelect").value, selected: $("speechModel").value };
+  }
+  function finish(attempt, status, error) {
+    if (!attempt || unavailable) return;
+    const log = read();
+    if (!log.epoch || log.epoch !== attempt.timing.epoch) return;
+    const ok = status === "success", turns = ok ? state.turns : [];
+    const id = randomId();
+    const phase = attempt.phase === "inference" && !attempt.timing.metrics.inferenceMs ? "prepare" : attempt.phase;
+    const row = qualityRow({
+      ...attempt, ...attempt.timing.metrics, status, day: qualityDay(), version: $("updatesDialog").dataset.latest,
+      error: status === "failure" ? qualityFailure(error, phase) : "",
+      elapsedMs: performance.now() - attempt.began, turns: turns.length,
+      guessed: turns.filter(t => t.guessed).length, corrected: turns.filter(t => t.originalText).length,
+      repeated: turns.filter(t => t.repeated).length, draft: ok && !!state.feedback
+    });
+    log.rows.push({ ...row, id });
+    log.rows = log.rows.slice(-qualityLimit);
+    if (write(log) && ok) {
+      current = { id, epoch: log.epoch, origins: new WeakMap(), drafts: new Set(), seen: new Set() };
+      for (const turn of turns) current.origins.set(turn, { guessed: !!turn.guessed });
+      rating.hidden = false;
+    }
+    if (dialog.open) sync();
+  }
+  function update(change) {
+    if (!current) return;
+    const log = read();
+    const row = log.rows.find(r => r.id === current?.id);
+    if (!current || !row || current.epoch !== log.epoch) return detach();
+    change(row);
+    write(log);
+    if (dialog.open) sync();
+  }
+  function mark(key) {
+    if (!current || current.seen.has(key)) return;
+    current.seen.add(key);
+    update(row => { row[key] = true; });
+  }
+  function edit(turn, key, next) {
+    const origin = current?.origins.get(turn);
+    if (!origin) return;
+    if (next) {
+      current.origins.set(next, origin);
+      return update(row => row.splits++);
+    }
+    if (origin[key] || (key === "roleEdited" && !origin.guessed)) return;
+    origin[key] = true;
+    update(row => row[key]++);
+  }
+  function draft(author) {
+    if (!current || current.drafts.has(author)) return;
+    current.drafts.add(author);
+    update(row => row.draftEdited++);
+  }
+  $("qualityVote").addEventListener("change", () => update(row => { row.rating = $("qualityVote").value; }));
+  return { meter, begin, finish, detach, edit, draft, mark };
+}
+
+function qualitySummary(rows) {
+  const success = rows.filter(r => r.status === "success");
+  const failed = rows.filter(r => r.status === "failure");
+  const gpu = rows.filter(r => r.gpuAttempt);
+  const timed = success.filter(r => r.inferenceMs > 0 && r.audioMs > 0);
+  const sum = (items, key) => items.reduce((total, r) => total + Number(r[key]), 0);
+  return {
+    success, failed, gpu, timed, cancel: rows.length - success.length - failed.length,
+    speed: timed.length ? sum(timed, "audioMs") / sum(timed, "inferenceMs") : null,
+    fallback: sum(gpu, "fallback"), turns: sum(success, "turns"), guessed: sum(success, "guessed"),
+    edited: sum(success, "edited"), roleEdited: sum(success, "roleEdited"),
+    drafts: sum(success, "draft"), draftEdited: sum(success, "draftEdited"),
+    copied: sum(success, "copied"), feedback: sum(success, "feedback")
+  };
+}
+
+function renderQuality(rows, enabled, total) {
+  const report = $("qualityReport");
+  report.replaceChildren();
+  if (!rows.length) {
+    const empty = field("div", undefined, "quality-empty");
+    empty.append(field("h3", total ? "선택한 조건에 맞는 기록이 없어요." : "아직 전사 기록이 없어요."),
+      field("p", total ? "기간이나 전사 방식을 바꿔 보세요." :
+        (enabled ? "녹음이나 파일 전사를 마치면 여기에 결과가 표시돼요." : "품질 로그 저장을 켜고 첫 전사를 시작하세요.") +
+        " 예시 대화와 지난 평가 열기는 제외해요."));
+    report.append(empty);
+    return;
+  }
+  const q = qualitySummary(rows);
+  const pct = (n,d) => d ? Number((n / d * 100).toFixed(1)) + "%" : "—";
+  const speed = value => value == null ? "—" : value.toFixed(2) + "×";
+  const duration = ms => !ms ? "—" : ms < 100 ? "<0.1초" : (ms/1000).toFixed(1) + "초";
+  const average = (items, key) => duration(items.reduce((sum, row) => sum + row[key], 0) / items.length);
+  const engine = r => r.device === "none" ? "실행 전" :
+    modelNames[r.model] + " · " + (r.fallback ? "GPU→CPU" : r.device);
+  const cards = field("div", undefined, "quality-cards");
+  function card(title,value,note) {
+    const box = field("div", title, "quality-card");
+    box.append(field("strong",value),field("small",note));
+    cards.append(box);
+  }
+  const ok = q.success.length;
+  card("전사 성공률", pct(ok, ok+q.failed.length), "성공 " + ok + " · 실패 " + q.failed.length);
+  card("순수 전사 속도", speed(q.speed), "완료 " + q.timed.length + "건 기준");
+  card("GPU → CPU 전환", pct(q.fallback,q.gpu.length), "GPU 시도 " + q.gpu.length + "건 중 " + q.fallback + "건");
+  card("전사문 수정률", pct(q.edited,q.turns), q.turns + "구간 중 " + q.edited + "개");
+  report.append(cards,field("p", "전사 시도 " + rows.length + "건 중 취소 " + q.cancel + "건은 성공률에서 제외해요."));
+  function table(title, headings, values) {
+    const wrap = field("div",undefined,"quality-scroll");
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role","region");
+    wrap.setAttribute("aria-label", title);
+    const table = field("table");
+    table.setAttribute("aria-label",title);
+    const head = table.createTHead().insertRow();
+    for (const label of headings) {
+      const th = field("th",label);
+      th.scope = "col";
+      head.append(th);
+    }
+    const body = table.createTBody();
+    for (const cells of values) {
+      const tr = body.insertRow();
+      for (const value of cells) tr.insertCell().textContent = value;
+    }
+    wrap.append(table);
+    report.append(field("h3",title),wrap);
+  }
+  const groups = new Map();
+  for (const row of rows) {
+    const key = engine(row);
+    if (!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(row);
+  }
+  table("모델과 실행 장치",["실행 환경","성공 / 시도","준비","전사","화자 분석","속도","수정률"],
+    [...groups].map(([name,items]) => {
+      const g = qualitySummary(items);
+      return [name, g.success.length + " / " + items.length, average(g.success,"readyMs"),
+        average(g.timed,"inferenceMs"), average(g.success,"voiceMs"), speed(g.speed),pct(g.edited,g.turns)];
+    }));
+  report.append(field("p","시간은 성공한 건의 평균이에요. 속도는 전체 음성 길이를 실제 전사 시간으로 나눈 값으로, 2×는 1분 음성을 30초에 처리했다는 뜻이에요. 모델 준비와 화자 분석은 제외해요."));
+  const sides = field("div",undefined,"quality-sides");
+  function section(label) {
+    const panel = field("div");
+    panel.append(field("h3",label));
+    sides.append(panel);
+    return panel;
+  }
+  function bar(panel,label,n,d) {
+    const box = field("div",undefined,"quality-bar");
+    box.append(field("span",label),field("b",d ? n + " / " + d + " · " + pct(n,d) : "—"));
+    if (d) {
+      const line = field("progress");
+      line.max = d;
+      line.value = n;
+      line.setAttribute("aria-label",label);
+      box.append(line);
+    }
+    panel.append(box);
+  }
+  const edits = section("수정과 만족도");
+  bar(edits,"전사 구간 수정",q.edited,q.turns);
+  bar(edits,"추정 화자 변경",q.roleEdited,q.guessed);
+  bar(edits,"리뷰 초안 수정",q.draftEdited,q.drafts*2);
+  const votes = q.success.filter(r => r.rating);
+  bar(edits,"도움이 됐어요",votes.filter(r => r.rating === "yes").length,votes.length);
+  edits.append(field("p","한 번이라도 편집한 원래 구간과 역할별 초안을 각각 한 번씩 세요. 수정률만으로 전사 정확도를 판단할 수 없어요."));
+  const phases = section("이용 단계별 도달률");
+  bar(phases,"전사 완료",ok,rows.length);
+  bar(phases,"리뷰 초안 열기",q.drafts,rows.length);
+  bar(phases,"리뷰 복사",q.copied,rows.length);
+  bar(phases,"개인 피드백 열기",q.feedback,rows.length);
+  phases.append(field("p","전체 전사 시도 중 각 단계까지 이용한 건수예요. 리뷰 복사와 피드백은 순서와 관계없이 집계해요."));
+  report.append(sides);
+  const mission = r => missions[r.mission]?.code ?? (r.mission === "custom" ? "직접 입력" : "미선택");
+  const counts = labels => {
+    const totals = new Map();
+    for (const label of labels) totals.set(label, (totals.get(label) || 0) + 1);
+    return [...totals].sort((a,b) => b[1]-a[1]).map(([key,n]) => key + " " + n + "건").join(" · ");
+  };
+  const fallbackPhase = { prepare: "모델 준비", inference: "전사 중", voice: "화자 분석" };
+  const fallbackDetails = counts(q.gpu.filter(r => r.fallback).map(r => fallbackPhase[r.fallbackPhase] || "기타"));
+  report.append(field("h3","실패 원인과 복구"),
+    field("p","CPU 전환 시점 · " + (fallbackDetails || "전환 없음")),
+    field("p", counts(q.failed.map(r => qualityErrors[r.error] || "기타")) || "전사 실패가 없어요."),
+    field("p","화자 분석 오류 " + rows.filter(r => r.voiceError).length + "건 · 녹음 원본으로 재시작 " + rows.filter(r => r.restarted).length + "건"),
+    field("h3","미션별 전사 시도"), field("p",counts(rows.map(mission))));
+  table("최근 전사 10건",["날짜","미션","방식","실행 환경","음성","파일 로딩","순수 전사","완료까지","결과"],
+    rows.slice(-10).reverse().map(r => [
+      new Date(r.day * 86400000).toISOString().slice(5,10), mission(r), r.mode === "live" ? "녹음 중" : "일반",
+      engine(r),duration(r.audioMs),duration(r.downloadMs),duration(r.inferenceMs),duration(r.elapsedMs),
+      r.status === "success" ? "성공" : r.status === "cancel" ? "취소" : "실패 · " + (qualityErrors[r.error] || "기타")
+    ]));
+  report.append(field("p","파일 로딩은 전사 모델 파일의 로딩 알림을 기준으로 측정해 준비 시간에 포함해요. 캐시 읽기도 포함될 수 있어요. 녹음 중 전사의 완료 시간은 녹음 종료부터 계산해요. 측정값이 없으면 —로 표시해요. JSON에는 선택한 조건의 모든 기록이 포함돼요."));
+}
+const quality = setupQuality();
+
 // Saved evaluations stay in this browser. The audio itself is never stored.
 const historyKey = "peer-review-history";
 const historyStore = {
@@ -2674,6 +3115,8 @@ function step(number, { record = true } = {}) {
   const main = $("main");
   const changed = main.dataset.view !== String(number);
   main.dataset.view = number;
+  if (number === 3) quality.mark("draft");
+  if (number === 4) quality.mark("feedback");
   stepButtons.forEach((button, index) => {
     if (index + 1 === number) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
@@ -3168,6 +3611,7 @@ function confirmNewConversation(action) {
 
 $("reviewText").addEventListener("input", () => {
   reviewDraft[reviewAuthor()].text = $("reviewText").value;
+  quality.draft(reviewAuthor());
   updateDraftControls();
 });
 $("replaceDraft").addEventListener("click", () => {
@@ -3377,6 +3821,7 @@ function applyCustomMission() {
 }
 
 function clearTranscript({ resetDraft = false } = {}) {
+  quality.detach();
   // Pending edits belong to the conversation that is about to be replaced.
   flushSave();
   state.sessionId = null;
@@ -3584,7 +4029,7 @@ async function startRecording() {
       await session.context.audioWorklet.addModule("../extension/mic-processor.js");
       session.tap = new AudioWorkletNode(session.context, "mariner-mic", { numberOfOutputs: 0 });
       source.connect(session.tap);
-      session.live = liveTranscription();
+      session.live = liveTranscription(quality.meter());
       session.tap.port.onmessage = event => session.live.push(event.data);
     } catch {
       showLive("녹음 후 파일 전체를 자동으로 전사할게요.");
@@ -3745,7 +4190,7 @@ window.addEventListener("message", event => {
   const { type, id, audio } = event.data;
   if (type === "live-start" && id && $("liveMode").checked && !state.active && !state.recording && !state.remote) {
     try {
-      state.remote = { id, live: liveTranscription() };
+      state.remote = { id, live: liveTranscription(quality.meter()) };
     } catch {
       return; // The extension still holds the original file.
     }
@@ -3843,6 +4288,7 @@ function renderTurns() {
     textarea.setAttribute("aria-label", `${index + 1}번 구간 전사문`);
     textarea.addEventListener("input", () => {
       turn.text = textarea.value;
+      quality.edit(turn, "edited");
       transcriptChanged();
     });
     const split = field("button", "나누기", "turn-split");
@@ -3863,6 +4309,7 @@ function renderTurns() {
       Object.assign(turn, { end: splitAt, text: left });
       delete turn.originalText;
       state.turns.splice(index + 1, 0, next);
+      quality.edit(turn, "splits", next);
       renderTurns();
       transcriptChanged();
       $("turns").children[index + 1].querySelector("select").focus();
@@ -3883,6 +4330,7 @@ function renderTurns() {
     speaker.append(select, guess);
     select.addEventListener("change", () => {
       turn.role = select.value;
+      quality.edit(turn, "roleEdited");
       // A speaker the user chose is no longer a guess.
       delete turn.guessed;
       guess.hidden = true;
@@ -3999,6 +4447,47 @@ function showSpeechChoice(selected, gpu, fallback = false) {
   $("speechHint").textContent = reason + name + " · " + device + " · 첫 다운로드 약 " + size + note;
 }
 
+// Count overlapping CPU jobs once. Model preparation, gaps between live chunks,
+// voice embeddings and "again" passes are outside the first transcription pass.
+function speechMeter(now = () => performance.now()) {
+  const active = new Set();
+  const metrics = { inferenceMs: 0, readyMs: 0, downloadMs: 0, fallback: false, gpuAttempt: false };
+  let busySince, loadingSince, downloadSince;
+  function end(worker) {
+    if (active.delete(worker) && !active.size) metrics.inferenceMs += now() - busySince;
+  }
+  function ready() {
+    if (loadingSince == null) return;
+    metrics.readyMs += now() - loadingSince;
+    loadingSince = null;
+    if (downloadSince != null) download(false);
+  }
+  function download(start) {
+    if (start) downloadSince ??= now();
+    else if (downloadSince != null) {
+      metrics.downloadMs += now() - downloadSince;
+      downloadSince = null;
+    }
+  }
+  return {
+    metrics, ready, download, end,
+    load(model, gpu) {
+      metrics.model = model;
+      metrics.device = gpu ? "WebGPU" : "CPU";
+      metrics.gpuAttempt ||= gpu;
+      loadingSince = now();
+    },
+    begin(worker) {
+      if (!active.size) busySince = now();
+      active.add(worker);
+    },
+    stop() {
+      for (const worker of active) end(worker);
+      ready();
+    }
+  };
+}
+
 // Workers that each hold the speech model, kept from the transcription until the voices are told apart so
 // that every kind of work is shared out among them. Each worker runs on one core, and two cores are left
 // for the page. `share` hands the jobs of one round to the workers
@@ -4006,7 +4495,7 @@ function showSpeechChoice(selected, gpu, fallback = false) {
 // and how much of the round it is (`weight`); `report` is told how much is done and by how many workers.
 // In a `cold` round the workers must load models first: one worker goes ahead, and the others follow once
 // the models are in the browser's cache, so they are downloaded only once.
-function speechWorkers(progress = showJobProgress) {
+function speechWorkers(progress = showJobProgress, meter) {
   // Keep the preference for this entire recording, including live and retry jobs.
   const selected = $("speechModel").value;
   let gpu = speechGPU ?? Boolean(navigator.gpu);
@@ -4028,6 +4517,7 @@ function speechWorkers(progress = showJobProgress) {
   const close = (reason = new DOMException("Cancelled", "AbortError")) => {
     if (gone) return;
     gone = reason;
+    meter?.stop();
     clearTimeout(gpuTimer);
     if (state.active?.cancel === cancel) delete state.active.cancel;
     for (const worker of held.keys()) worker.terminate();
@@ -4046,6 +4536,8 @@ function speechWorkers(progress = showJobProgress) {
     held.set(worker, job);
     if (!job) return;
     const [message, transfer] = job.send();
+    job.command = message.kind;
+    if (message.kind === "piece") meter?.begin(worker);
     if (gpu && !voiceOnly.has(worker) && ["piece", "again"].includes(message.kind)) {
       // A hung GPU need not hold up a complete recording. Never time out a download.
       const timeout = Math.max(90000, message.audio.length / 16000 * 2000);
@@ -4061,12 +4553,18 @@ function speechWorkers(progress = showJobProgress) {
     if (gone || !held.has(worker)) return;
     const job = held.get(worker);
     const retryCpu = gpu && !voiceOnly.has(worker) && !round?.voices;
+    meter?.end(worker);
     voiceOnly.delete(worker);
     held.delete(worker);
     ready.delete(worker);
     worker.terminate();
     // Rebuild the failed GPU job from its source buffer in a fresh WASM worker.
     if (retryCpu) {
+      meter?.ready();
+      if (meter) {
+        meter.metrics.fallback = true;
+        meter.metrics.fallbackPhase = !job ? "prepare" : job.command === "again" ? "voice" : "inference";
+      }
       clearTimeout(gpuTimer);
       gpu = false;
       fallback = true;
@@ -4102,11 +4600,14 @@ function speechWorkers(progress = showJobProgress) {
     if (gpu && !first) voiceOnly.add(worker);
     worker.onmessage = ({ data }) => {
       if (!held.has(worker) || gone) return;
+      if (first && data.type === "modelFiles") meter?.download(data.loading);
+      if (data.type === "piece") meter?.end(worker);
       if (data.type === "status" && first && !ready.has(worker)) progress(data);
       if (data.type === "ready") {
         ready.add(worker);
         if (first) {
           gpu = data.gpu;
+          meter?.ready();
           showSpeechChoice(selected, gpu, fallback);
           round?.report();
           expand();
@@ -4137,6 +4638,7 @@ function speechWorkers(progress = showJobProgress) {
     worker.onerror = event => drop(worker, new Error(event.message || "브라우저 작업을 시작하지 못했어요. 다시 시도를 눌러 주세요."));
     worker.onmessageerror = () => drop(worker, new Error("브라우저 작업의 응답을 읽지 못했어요. 다시 시도를 눌러 주세요."));
     const { model } = speechChoice(selected, gpu);
+    if (first) meter?.load(model, gpu);
     worker.postMessage({ kind: "transcribe", model, gpu: first && gpu, voicesOnly: voiceOnly.has(worker) });
   };
   const share = (jobs, report, cold = false) => new Promise((resolve, reject) => {
@@ -4182,7 +4684,7 @@ function hideLive() {
 
 // A second tap on the microphone gives one second of PCM at a time. Keep the
 // MediaRecorder file authoritative for playback, speaker analysis and recovery.
-function liveTranscription() {
+function liveTranscription(meter) {
   const rate = 16000;
   const buffer = new Float32Array(31 * rate);
   let filled = 0, received = 0, end = 0;
@@ -4192,7 +4694,7 @@ function liveTranscription() {
   const workers = speechWorkers(data => {
     if (stopped) showJobProgress(data);
     else showLive(data.message);
-  });
+  }, meter);
   function close() {
     stopped = true;
     workers.cancel();
@@ -4259,7 +4761,7 @@ function liveTranscription() {
     }
     return { workers, segments, end };
   }
-  return { push, finish, close };
+  return { push, finish, close, meter };
 }
 
 // Transcribes the recording in pieces, several at once.
@@ -4549,7 +5051,7 @@ async function writeAgain(spans, workers, hear) {
 
 // Listens to the voices of the recording on the workers that transcribed it. When this fails the speakers
 // are still guessed from the words, so only a cancel is passed on.
-async function hearVoices(workers, pcm, segments) {
+async function hearVoices(workers, pcm, segments, attempt) {
   const rate = 16000;
   const span = ({ start, end }) => [Math.max(0, Math.round(start * rate)), Math.min(pcm.length, Math.round(end * rate))];
   const spans = segments.map(span);
@@ -4589,6 +5091,7 @@ async function hearVoices(workers, pcm, segments) {
     }
   } catch (error) {
     if (error.name === "AbortError") throw error;
+    if (attempt) attempt.voiceError = true;
     console.warn("목소리 구분을 다 마치지 못함:", error);
   }
   return sorted;
@@ -4600,9 +5103,10 @@ function spoken(seconds) {
   return whole < 60 ? `${whole}초` : `${Math.floor(whole / 60)}분 ${whole % 60}초`;
 }
 
-async function runTask(kind, message, work) {
+async function runTask(kind, message, work, attempt) {
   if (state.active) return;
   const job = jobTypes[kind];
+  let outcome = "failure", failure;
   state.active = { aborted: false };
   const startedAt = Date.now();
   const updateTime = () => {
@@ -4628,8 +5132,11 @@ async function runTask(kind, message, work) {
     setJobVisible(false);
     if (aborted) showStatus(`${job.title} 작업을 취소했어요.`, false, job.trigger);
     else completed();
+    outcome = aborted ? "cancel" : "success";
   } catch (error) {
     const aborted = state.active?.aborted || error.name === "AbortError";
+    outcome = aborted ? "cancel" : "failure";
+    failure = error;
     state.active = null;
     setJobVisible(false);
     if (aborted) {
@@ -4643,6 +5150,7 @@ async function runTask(kind, message, work) {
   } finally {
     clearInterval(ticker);
     updateControls();
+    if (attempt) quality.finish(attempt, outcome, failure);
     if (!$("retryJob").hidden) $("retryJob").focus();
   }
 }
@@ -5258,6 +5766,7 @@ function transcribeRecording(live) {
     return;
   }
   const file = state.file;
+  const attempt = quality.begin(live);
   runTask("transcribe", "녹음 파일 읽는 중", async () => {
     const began = performance.now();
     let result, voices, length, engine, transcribedAt, reused = 0;
@@ -5267,16 +5776,21 @@ function transcribeRecording(live) {
       const pcm = await decodeAudio(file);
       if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
       length = pcm.length / 16000;
+      if (attempt) Object.assign(attempt, { audioMs: length * 1000, phase: "inference" });
       const prefix = await live?.finish(pcm);
       if (state.active.aborted) throw new DOMException("Cancelled", "AbortError");
-      workers = prefix?.workers ?? speechWorkers();
+      workers = prefix?.workers ?? speechWorkers(showJobProgress, attempt?.timing);
       state.active.cancel = workers.cancel;
       reused = prefix?.end ?? 0;
+      if (attempt) Object.assign(attempt, { reusedMs: reused / 16, restarted: !!live && !prefix });
       const tail = await transcribeInPieces(workers, pcm.subarray(reused), reused);
       transcribedAt = performance.now();
       const written = joinBrokenSentences(cleanRepeats([...(prefix?.segments ?? []), ...tail]));
+      if (attempt) attempt.phase = "empty";
       if (!written.length) throw new Error("받아쓸 한국어 발언을 찾지 못했어요.");
-      const sorted = await hearVoices(workers, pcm, written);
+      if (attempt) attempt.phase = "voice";
+      const sorted = await hearVoices(workers, pcm, written, attempt);
+      if (attempt) Object.assign(attempt, { voiceMs: performance.now() - transcribedAt, phase: "review" });
       voices = sorted.voices;
       result = voices ? sorted.segments : splitDialogue(written, pcm);
       engine = workers.engine();
@@ -5307,6 +5821,7 @@ function transcribeRecording(live) {
         + (looped ? ` 같은 말이 되풀이된 ${looped}개 구간은 한 번만 남겼어요. 그 구간은 원음을 들어 확인해 주세요.` : "")
         + (corrected ? ` 보정한 ${corrected}개 구간은 원래 전사와 비교할 수 있어요.` : "");
       const split = guessSpeakers(turns, voices);
+      if (attempt) attempt.speakers = split;
       revealTurns(turns);
       if (!split) {
         showStatus(`전사를 마쳤어요. 화자를 나누지 못해서 ${turns.length}개 구간의 화자를 직접 지정해 주세요.${note}`);
@@ -5318,7 +5833,7 @@ function transcribeRecording(live) {
       // The draft's own note asks to check the guessed speakers, so this message does not say it again.
       showStatus(`전사를 마치고 리뷰 초안까지 만들었어요.${split === "voices" ? " 화자는 목소리로 나눴어요." : ""}${note}`);
     };
-  });
+  }, attempt);
 }
 const scannerSample = [
   ["reviewer", "문서 사진은 어떤 조건에서 촬영했고, 엣지 검출 전에는 어떤 처리를 했나요?"],
@@ -5777,9 +6292,12 @@ function showCopyNotice(copied, name) {
 }
 
 async function copyText(source, name) {
+  const session = state.sessionId;
+  const logCopy = () => { if (source === $("reviewText") && session === state.sessionId) quality.mark("copied"); };
   try {
     await navigator.clipboard.writeText(source.value);
     showCopyNotice(true, name);
+    logCopy();
   } catch {
     source.focus();
     source.select();
@@ -5790,6 +6308,7 @@ async function copyText(source, name) {
       // The selected text remains available for manual copying.
     }
     showCopyNotice(copied, name);
+    if (copied) logCopy();
   }
 }
 
