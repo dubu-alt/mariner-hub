@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MariNote (마리노트) · 동료평가 녹음",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "동료평가 대화를 녹음해 MariNote 웹 앱으로 보내고, 다음 대화에서 써볼 문장을 꺼내 써요.",
   "minimum_chrome_version": "139",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
@@ -10,7 +10,7 @@
   "action": { "default_title": "MariNote · 동료평가 녹음", "default_popup": "popup.html", "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" } },
   "content_scripts": [
     {
-      "matches": ["https://dubu-alt.github.io/mariner-hub/*", "file:///*", "http://localhost/*", "http://127.0.0.1/*"],
+      "matches": ["https://marinote.top/peer-review/*", "https://www.marinote.top/peer-review/*", "https://dubu-alt.github.io/mariner-hub/*", "file:///*", "http://localhost/*", "http://127.0.0.1/*"],
       "js": ["bridge.js"],
       "run_at": "document_idle"
     }
